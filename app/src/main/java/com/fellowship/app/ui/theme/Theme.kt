@@ -73,8 +73,8 @@ enum class BibleLangMode(val label: String) {
 data class AccentShade(val name: String, val color: Color)
 
 val ACCENT_SHADES = listOf(
-    AccentShade("Teal", Color(0xFF00897B)),
     AccentShade("Red", Color(0xFF781317)),
+    AccentShade("Teal", Color(0xFF00897B)),
     AccentShade("Deep Orange", Color(0xFFD84315)),
     AccentShade("Amber", Color(0xFFC77700)),
     AccentShade("Rust", Color(0xFF9A4A2E)),
@@ -127,7 +127,7 @@ data class InkPalette(
     val monoSelectedFg: Color get() = if (isDark) Color(0xFF141414) else Color.White
 }
 
-var Ink by mutableStateOf(buildInk(ThemeMode.AMOLED, Color(0xFF00897B), plain = false))
+var Ink by mutableStateOf(buildInk(ThemeMode.AMOLED, Color(0xFF781317), plain = false))
 
 fun buildInk(mode: ThemeMode, accent: Color, plain: Boolean): InkPalette = when (mode) {
     ThemeMode.DARK -> InkPalette(
@@ -189,8 +189,8 @@ object Type {
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.AMOLED,
-    val accentName: String = "Teal",
-    val bgGradient: String = "Ocean",
+    val accentName: String = "Red",
+    val bgGradient: String = "None",
     val filmGrain: Boolean = true,
     val navStyle: NavStyle = NavStyle.PILL_COMPACT,
     val joinedCards: Boolean = true,
@@ -207,8 +207,8 @@ object SettingsStore {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return AppSettings(
             themeMode = runCatching { ThemeMode.valueOf(p.getString("themeMode", ThemeMode.AMOLED.name)!!) }.getOrDefault(ThemeMode.AMOLED),
-            accentName = p.getString("accentName", "Teal") ?: "Teal",
-            bgGradient = p.getString("bgGradient", "Ocean") ?: "Ocean",
+            accentName = p.getString("accentName", "Red") ?: "Red",
+            bgGradient = p.getString("bgGradient", "None") ?: "None",
             filmGrain = p.getBoolean("filmGrain", true),
             navStyle = runCatching { NavStyle.valueOf(p.getString("navStyle", NavStyle.PILL_COMPACT.name)!!) }.getOrDefault(NavStyle.PILL_COMPACT),
             joinedCards = p.getBoolean("joinedCards", true),
@@ -279,7 +279,7 @@ fun Modifier.ambientBg(preset: String): Modifier = this.drawBehind {
 
 @Composable
 fun FellowshipTheme(settings: AppSettings, content: @Composable () -> Unit) {
-    val accent = ACCENT_SHADES.find { it.name == settings.accentName }?.color ?: Color(0xFF00897B)
+    val accent = ACCENT_SHADES.find { it.name == settings.accentName }?.color ?: Color(0xFF781317)
     Ink = buildInk(settings.themeMode, accent, plain = !settings.filmGrain)
 
     val colors = if (Ink.isDark) {

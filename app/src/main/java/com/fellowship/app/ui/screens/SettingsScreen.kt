@@ -201,15 +201,7 @@ private fun EntryGroupCard(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(Ink.surface2),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Lc(icon = item.icon, tint = Ink.text, size = 21.dp)
-                }
+                Lc(icon = item.icon, tint = Ink.text, size = 24.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(text = item.title, style = Type.title.copy(fontSize = 16.sp))

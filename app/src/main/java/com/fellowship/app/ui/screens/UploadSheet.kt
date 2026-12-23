@@ -148,15 +148,7 @@ private fun UploadOptionCard(
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Ink.accent.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Lc(icon = icon, tint = Ink.accent, size = 24.dp)
-        }
+        Lc(icon = icon, tint = Ink.accent, size = 26.dp)
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, style = Type.title.copy(fontSize = 16.sp))
