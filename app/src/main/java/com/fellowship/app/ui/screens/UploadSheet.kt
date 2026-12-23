@@ -1,27 +1,21 @@
 package com.fellowship.app.ui.screens
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.fellowship.app.ui.theme.AccentBlue
-import com.fellowship.app.ui.theme.DarkCard
-import com.fellowship.app.ui.theme.DarkSurface
-import com.fellowship.app.ui.theme.TextSecondary
+import com.composables.icons.lucide.R as L
+import com.fellowship.app.ui.components.Lc
+import com.fellowship.app.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,8 +30,9 @@ fun UploadSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = DarkSurface,
-        contentColor = Color.White
+        containerColor = Ink.surface,
+        contentColor = Ink.text,
+        shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
     ) {
         Column(
             modifier = Modifier
@@ -45,23 +40,14 @@ fun UploadSheet(
                 .padding(horizontal = 20.dp, vertical = 10.dp)
                 .navigationBarsPadding()
         ) {
-            Text(
-                text = "Upload Message",
-                color = Color.White,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
+            Text(text = "Upload Message", style = Type.display.copy(fontSize = 24.sp))
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = "Add a recorded sermon or fellowship video.",
-                color = TextSecondary,
-                fontSize = 14.sp
-            )
+            Text(text = "Add a recorded sermon or fellowship video.", style = Type.meta)
 
             Spacer(Modifier.height(18.dp))
 
             UploadOptionCard(
-                icon = Icons.Filled.FolderOpen,
+                icon = L.drawable.lucide_ic_folder,
                 title = "Local storage",
                 subtitle = "Choose a recorded video from your phone",
                 onClick = {
@@ -72,7 +58,7 @@ fun UploadSheet(
             Spacer(Modifier.height(12.dp))
 
             UploadOptionCard(
-                icon = Icons.Filled.Videocam,
+                icon = L.drawable.lucide_ic_video,
                 title = "Live capture with camera",
                 subtitle = "Record directly using your camera",
                 onClick = {
@@ -83,7 +69,7 @@ fun UploadSheet(
             Spacer(Modifier.height(12.dp))
 
             UploadOptionCard(
-                icon = Icons.Filled.CloudUpload,
+                icon = L.drawable.lucide_ic_upload,
                 title = "From YouTube",
                 subtitle = if (youtubeAccountEmail.isNullOrBlank()) {
                     "Requires connecting a YouTube account"
@@ -101,15 +87,15 @@ fun UploadSheet(
         var accountInput by remember { mutableStateOf(youtubeAccountEmail ?: "") }
         AlertDialog(
             onDismissRequest = { showYouTubeDialog = false },
-            containerColor = DarkCard,
-            titleContentColor = Color.White,
-            textContentColor = TextSecondary,
-            title = { Text("Add YouTube Account", fontWeight = FontWeight.Bold) },
+            containerColor = Ink.surface2,
+            titleContentColor = Ink.text,
+            textContentColor = Ink.muted,
+            title = { Text("Add YouTube Account", style = Type.title) },
             text = {
                 Column {
                     Text(
-                        "Connect your home church YouTube account to pull or publish recorded messages. (Full Google OAuth integration can be wired once your client ID is ready.)",
-                        fontSize = 13.sp
+                        "Connect your home church YouTube account to pull or publish recorded messages.",
+                        style = Type.body.copy(fontSize = 14.sp)
                     )
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
@@ -131,14 +117,15 @@ fun UploadSheet(
                         showYouTubeDialog = false
                         onDismiss()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentBlue)
+                    colors = ButtonDefaults.buttonColors(containerColor = Ink.accent, contentColor = Ink.onAccent),
+                    shape = RoundedCornerShape(50)
                 ) {
-                    Text("Connect")
+                    Text("Connect", style = Type.label.copy(color = Ink.onAccent, fontWeight = FontWeight.Bold))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showYouTubeDialog = false }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text("Cancel", style = Type.meta)
                 }
             }
         )
@@ -147,7 +134,7 @@ fun UploadSheet(
 
 @Composable
 private fun UploadOptionCard(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     title: String,
     subtitle: String,
     onClick: () -> Unit
@@ -155,8 +142,8 @@ private fun UploadOptionCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(DarkCard)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Ink.surface2)
             .clickable(onClick = onClick)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -164,31 +151,17 @@ private fun UploadOptionCard(
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(AccentBlue.copy(alpha = 0.16f)),
+                .clip(RoundedCornerShape(12.dp))
+                .background(Ink.accent.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = AccentBlue,
-                modifier = Modifier.size(24.dp)
-            )
+            Lc(icon = icon, tint = Ink.accent, size = 24.dp)
         }
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Text(text = title, style = Type.title.copy(fontSize = 16.sp))
             Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                color = TextSecondary,
-                fontSize = 13.sp
-            )
+            Text(text = subtitle, style = Type.meta.copy(color = Ink.faint))
         }
     }
 }

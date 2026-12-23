@@ -1,35 +1,313 @@
 package com.fellowship.app.ui.theme
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.fellowship.app.R
+import kotlin.math.pow
+import kotlin.random.Random
 
-val PureBlack = Color(0xFF000000)
-val DarkSurface = Color(0xFF121417)
-val DarkCard = Color(0xFF181B20)
-val DividerGray = Color(0xFF24282F)
-val AccentBlue = Color(0xFF0084C9)
-val TextPrimary = Color(0xFFFFFFFF)
-val TextSecondary = Color(0xFF9EA5B0)
-val TextOnLight = Color(0xFF111317)
-val TextOnLightMuted = Color(0xFF4F5661)
-
-private val FellowshipColors = darkColorScheme(
-    primary = AccentBlue,
-    onPrimary = Color.White,
-    background = PureBlack,
-    onBackground = TextPrimary,
-    surface = DarkSurface,
-    onSurface = TextPrimary,
-    surfaceVariant = DarkCard,
-    onSurfaceVariant = TextSecondary,
+@OptIn(ExperimentalTextApi::class)
+private fun flex(weight: Int) = Font(
+    R.font.google_sans_flex,
+    FontWeight(weight),
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight))
 )
 
+val Sans = FontFamily(
+    flex(400),
+    flex(500),
+    flex(600),
+    flex(700),
+    flex(800)
+)
+
+object Motion {
+    fun <T> spatial() = spring<T>(dampingRatio = 0.85f, stiffness = 600f)
+    fun <T> effects() = tween<T>(durationMillis = 180)
+    fun <T> press() = tween<T>(durationMillis = 120)
+}
+
+enum class ThemeMode(val label: String) {
+    DARK("Dark"),
+    AMOLED("AMOLED"),
+    LIGHT("Warm Paper")
+}
+
+enum class NavStyle(val label: String) {
+    PILL_COMPACT("Floating Pill"),
+    PILL_SPLIT("Split Pill"),
+    FLAT("Flat Bar"),
+    GRADIENT("Gradient Bar")
+}
+
+enum class BibleLangMode(val label: String) {
+    BOTH("Both"),
+    ENGLISH("English"),
+    LUGANDA("Luganda")
+}
+
+data class AccentShade(val name: String, val color: Color)
+
+val ACCENT_SHADES = listOf(
+    AccentShade("Teal", Color(0xFF00897B)),
+    AccentShade("Red", Color(0xFF781317)),
+    AccentShade("Deep Orange", Color(0xFFD84315)),
+    AccentShade("Amber", Color(0xFFC77700)),
+    AccentShade("Rust", Color(0xFF9A4A2E)),
+    AccentShade("Dusty Rose", Color(0xFF9A6B72)),
+    AccentShade("Olive", Color(0xFF6B6E3A)),
+    AccentShade("Sage", Color(0xFF6E8B74)),
+    AccentShade("Slate", Color(0xFF4A5D6E)),
+    AccentShade("Grey", Color(0xFF5F6368)),
+    AccentShade("Sand", Color(0xFFC8B89A)),
+    AccentShade("White", Color(0xFFECECEC))
+)
+
+val BG_GRADIENTS = listOf("None", "Sunset", "Ocean", "Aurora", "Berry", "Tropical", "Neon", "Solar")
+
+fun bgGradientSwatch(preset: String): List<Color>? = when (preset) {
+    "Sunset" -> listOf(Color(0xFFFF5E3A), Color(0xFFE040FB), Color(0xFFFFB800))
+    "Ocean" -> listOf(Color(0xFF00B4FF), Color(0xFF5B5CE6), Color(0xFF00E5B8))
+    "Aurora" -> listOf(Color(0xFF00E676), Color(0xFF2979FF), Color(0xFFB388FF))
+    "Berry" -> listOf(Color(0xFFFF2D87), Color(0xFF7C4DFF), Color(0xFFFF5252))
+    "Tropical" -> listOf(Color(0xFF00F5D4), Color(0xFFFF6D00), Color(0xFFFEE440))
+    "Neon" -> listOf(Color(0xFFFF00A8), Color(0xFF00E5FF), Color(0xFF7B2FF7))
+    "Solar" -> listOf(Color(0xFFFF3D00), Color(0xFFFFEA00), Color(0xFFFF1744))
+    else -> null
+}
+
+fun readsDark(color: Color): Boolean {
+    fun channel(c: Float): Double =
+        if (c <= 0.03928f) (c / 12.92) else ((c + 0.055) / 1.055).pow(2.4)
+    val lum = 0.2126 * channel(color.red) + 0.7152 * channel(color.green) + 0.0722 * channel(color.blue)
+    return lum > 0.4
+}
+
+data class InkPalette(
+    val isDark: Boolean,
+    val bg: Color,
+    val surface: Color,
+    val surface2: Color,
+    val stroke: Color,
+    val text: Color,
+    val muted: Color,
+    val faint: Color,
+    val download: Color,
+    val warn: Color,
+    val danger: Color,
+    val accent: Color,
+    val plain: Boolean = false
+) {
+    val onAccent: Color get() = if (readsDark(accent)) Color(0xFF141414) else Color.White
+    val monoSelectedBg: Color get() = if (isDark) Color(0xFFECECEC) else Color(0xFF141414)
+    val monoSelectedFg: Color get() = if (isDark) Color(0xFF141414) else Color.White
+}
+
+var Ink by mutableStateOf(buildInk(ThemeMode.AMOLED, Color(0xFF00897B), plain = false))
+
+fun buildInk(mode: ThemeMode, accent: Color, plain: Boolean): InkPalette = when (mode) {
+    ThemeMode.DARK -> InkPalette(
+        isDark = true,
+        bg = Color(0xFF0A0A0A),
+        surface = Color(0xFF181818),
+        surface2 = Color(0xFF262626),
+        stroke = Color(0xFF333333),
+        text = Color.White,
+        muted = Color(0xFFB3B3B3),
+        faint = Color(0xFF7A7A7A),
+        download = Color(0xFF1E9E52),
+        warn = Color(0xFFFFB340),
+        danger = Color(0xFF781317),
+        accent = accent,
+        plain = plain
+    )
+    ThemeMode.AMOLED -> InkPalette(
+        isDark = true,
+        bg = Color(0xFF000000),
+        surface = Color(0xFF080808),
+        surface2 = Color(0xFF121212),
+        stroke = Color(0xFF1E1E1E),
+        text = Color.White,
+        muted = Color(0xFFCCCCCC),
+        faint = Color(0xFF888888),
+        download = Color(0xFF1E9E52),
+        warn = Color(0xFFFFB340),
+        danger = Color(0xFF781317),
+        accent = accent,
+        plain = plain
+    )
+    ThemeMode.LIGHT -> InkPalette(
+        isDark = false,
+        bg = Color(0xFFEAE5DF),
+        surface = Color(0xFFFFFFFF),
+        surface2 = Color(0xFFE0D9D2),
+        stroke = Color(0xFFDDD5CE),
+        text = Color(0xFF141414),
+        muted = Color(0xFF575757),
+        faint = Color(0xFF8A8A8A),
+        download = Color(0xFF13703A),
+        warn = Color(0xFFB26A00),
+        danger = Color(0xFF781317),
+        accent = accent,
+        plain = plain
+    )
+}
+
+object Type {
+    val hero: TextStyle get() = TextStyle(fontFamily = Sans, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp, lineHeight = 44.sp, letterSpacing = (-1).sp, color = Ink.text)
+    val display: TextStyle get() = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp, color = Ink.text)
+    val title: TextStyle get() = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp, color = Ink.text)
+    val body: TextStyle get() = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp, color = Ink.muted)
+    val label: TextStyle get() = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp, color = Ink.text)
+    val meta: TextStyle get() = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = Ink.muted)
+    val overline: TextStyle get() = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 1.4.sp, color = Ink.faint)
+}
+
+data class AppSettings(
+    val themeMode: ThemeMode = ThemeMode.AMOLED,
+    val accentName: String = "Teal",
+    val bgGradient: String = "Ocean",
+    val filmGrain: Boolean = true,
+    val navStyle: NavStyle = NavStyle.PILL_COMPACT,
+    val joinedCards: Boolean = true,
+    val wifiOnlyDownloads: Boolean = true,
+    val showFeaturedOnHome: Boolean = true,
+    val miniPlayerEnabled: Boolean = true,
+    val bibleLang: BibleLangMode = BibleLangMode.BOTH
+)
+
+object SettingsStore {
+    private const val PREFS = "fellowship_settings"
+
+    fun load(context: Context): AppSettings {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return AppSettings(
+            themeMode = runCatching { ThemeMode.valueOf(p.getString("themeMode", ThemeMode.AMOLED.name)!!) }.getOrDefault(ThemeMode.AMOLED),
+            accentName = p.getString("accentName", "Teal") ?: "Teal",
+            bgGradient = p.getString("bgGradient", "Ocean") ?: "Ocean",
+            filmGrain = p.getBoolean("filmGrain", true),
+            navStyle = runCatching { NavStyle.valueOf(p.getString("navStyle", NavStyle.PILL_COMPACT.name)!!) }.getOrDefault(NavStyle.PILL_COMPACT),
+            joinedCards = p.getBoolean("joinedCards", true),
+            wifiOnlyDownloads = p.getBoolean("wifiOnlyDownloads", true),
+            showFeaturedOnHome = p.getBoolean("showFeaturedOnHome", true),
+            miniPlayerEnabled = p.getBoolean("miniPlayerEnabled", true),
+            bibleLang = runCatching { BibleLangMode.valueOf(p.getString("bibleLang", BibleLangMode.BOTH.name)!!) }.getOrDefault(BibleLangMode.BOTH)
+        )
+    }
+
+    fun save(context: Context, s: AppSettings) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("themeMode", s.themeMode.name)
+            .putString("accentName", s.accentName)
+            .putString("bgGradient", s.bgGradient)
+            .putBoolean("filmGrain", s.filmGrain)
+            .putString("navStyle", s.navStyle.name)
+            .putBoolean("joinedCards", s.joinedCards)
+            .putBoolean("wifiOnlyDownloads", s.wifiOnlyDownloads)
+            .putBoolean("showFeaturedOnHome", s.showFeaturedOnHome)
+            .putBoolean("miniPlayerEnabled", s.miniPlayerEnabled)
+            .putString("bibleLang", s.bibleLang.name)
+            .apply()
+    }
+}
+
+private val grainBrushCache: ShaderBrush by lazy {
+    val size = 192
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp)
+    val paint = Paint()
+    val rng = Random(42)
+    for (y in 0 until size step 2) {
+        for (x in 0 until size step 2) {
+            val alpha = rng.nextInt(0, 23)
+            val shade = if (rng.nextBoolean()) 255 else 0
+            paint.color = android.graphics.Color.argb(alpha, shade, shade, shade)
+            canvas.drawRect(x.toFloat(), y.toFloat(), (x + 2).toFloat(), (y + 2).toFloat(), paint)
+        }
+    }
+    ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+}
+
+fun Modifier.grain(): Modifier = this.drawBehind {
+    if (!Ink.plain) {
+        drawRect(brush = grainBrushCache)
+    }
+}
+
+fun Modifier.ambientBg(preset: String): Modifier = this.drawBehind {
+    drawRect(color = Ink.bg)
+    val swatch = bgGradientSwatch(preset) ?: return@drawBehind
+    val a1 = if (Ink.isDark) 0.34f else 0.24f
+    val a2 = if (Ink.isDark) 0.24f else 0.17f
+    val a3 = if (Ink.isDark) 0.15f else 0.11f
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                swatch[0].copy(alpha = a1),
+                swatch[1].copy(alpha = a2),
+                swatch[2].copy(alpha = a3),
+                Color.Transparent
+            ),
+            endY = size.height * 0.72f
+        )
+    )
+}
+
 @Composable
-fun FellowshipTheme(content: @Composable () -> Unit) {
+fun FellowshipTheme(settings: AppSettings, content: @Composable () -> Unit) {
+    val accent = ACCENT_SHADES.find { it.name == settings.accentName }?.color ?: Color(0xFF00897B)
+    Ink = buildInk(settings.themeMode, accent, plain = !settings.filmGrain)
+
+    val colors = if (Ink.isDark) {
+        darkColorScheme(
+            primary = Ink.accent,
+            onPrimary = Ink.onAccent,
+            background = Ink.bg,
+            onBackground = Ink.text,
+            surface = Ink.surface,
+            onSurface = Ink.text,
+            surfaceVariant = Ink.surface2,
+            onSurfaceVariant = Ink.muted
+        )
+    } else {
+        lightColorScheme(
+            primary = Ink.accent,
+            onPrimary = Ink.onAccent,
+            background = Ink.bg,
+            onBackground = Ink.text,
+            surface = Ink.surface,
+            onSurface = Ink.text,
+            surfaceVariant = Ink.surface2,
+            onSurfaceVariant = Ink.muted
+        )
+    }
+
     MaterialTheme(
-        colorScheme = FellowshipColors,
+        colorScheme = colors,
         content = content
     )
 }

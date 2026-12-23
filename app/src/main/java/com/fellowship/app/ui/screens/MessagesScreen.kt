@@ -5,36 +5,32 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.R as L
+import com.fellowship.app.R
 import com.fellowship.app.model.MessageItem
+import com.fellowship.app.ui.components.Lc
+import com.fellowship.app.ui.components.Tap
 import com.fellowship.app.ui.components.VideoThumbnailCard
-import com.fellowship.app.ui.theme.AccentBlue
-import com.fellowship.app.ui.theme.DividerGray
-import com.fellowship.app.ui.theme.PureBlack
-import com.fellowship.app.ui.theme.TextSecondary
+import com.fellowship.app.ui.theme.*
 
 @Composable
 fun MessagesScreen(
     messages: List<MessageItem>,
     activeMessage: MessageItem,
     downloadedIds: Set<String>,
+    joinedCards: Boolean,
     onSelectMessage: (MessageItem) -> Unit,
     onPlayMessage: (MessageItem) -> Unit,
     onDownloadMessage: (MessageItem) -> Unit
@@ -42,14 +38,13 @@ fun MessagesScreen(
     var expanded by remember { mutableStateOf(false) }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PureBlack)
+        modifier = Modifier.fillMaxSize()
     ) {
         item {
             VideoThumbnailCard(
                 thumbnailRes = activeMessage.thumbnailRes,
                 playButtonSize = 68.dp,
+                cornerRadius = 0.dp,
                 onClick = { onPlayMessage(activeMessage) }
             )
 
@@ -64,121 +59,148 @@ fun MessagesScreen(
                 ) {
                     Text(
                         text = activeMessage.title,
-                        color = Color.White,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = Type.title.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = { onDownloadMessage(activeMessage) }) {
-                        val saved = downloadedIds.contains(activeMessage.id)
-                        Icon(
-                            imageVector = if (saved) Icons.Filled.CheckCircle else Icons.Filled.Download,
-                            contentDescription = if (saved) "Downloaded" else "Download message",
-                            tint = if (saved) AccentBlue else Color.White
-                        )
+                    Tap(onClick = { onDownloadMessage(activeMessage) }, modifier = Modifier.size(40.dp)) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            val saved = downloadedIds.contains(activeMessage.id)
+                            Lc(
+                                icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download_tray,
+                                tint = Ink.download,
+                                size = 24.dp
+                            )
+                        }
                     }
-                    IconButton(onClick = { expanded = !expanded }) {
-                        Icon(
-                            imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                            contentDescription = "Details",
-                            tint = Color.White
-                        )
+                    Tap(onClick = { expanded = !expanded }, modifier = Modifier.size(40.dp)) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Lc(
+                                icon = if (expanded) L.drawable.lucide_ic_chevron_up else L.drawable.lucide_ic_chevron_down,
+                                tint = Ink.text,
+                                size = 24.dp
+                            )
+                        }
                     }
                 }
                 Text(
-                    text = activeMessage.speaker,
-                    color = Color.White,
-                    fontSize = 15.sp
+                    text = "${activeMessage.speaker} | ${activeMessage.date} | ${activeMessage.duration}",
+                    style = Type.meta
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = activeMessage.date,
-                    color = TextSecondary,
-                    fontSize = 13.sp
-                )
-
                 AnimatedVisibility(visible = expanded) {
                     Text(
                         text = activeMessage.description,
-                        color = TextSecondary,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        modifier = Modifier.padding(top = 12.dp)
+                        style = Type.body,
+                        modifier = Modifier.padding(top = 10.dp)
                     )
                 }
             }
 
-            HorizontalDivider(color = DividerGray, thickness = 1.dp)
+            HorizontalDivider(color = Ink.text.copy(alpha = 0.08f), thickness = 0.5.dp)
 
             Text(
                 text = "Recent Messages",
-                color = Color.White,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp)
+                style = Type.display,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
             )
         }
 
-        items(messages, key = { it.id }) { item ->
+        itemsIndexed(messages, key = { _, it -> it.id }) { index, item ->
             val saved = downloadedIds.contains(item.id)
-            Row(
+            var rowExpanded by remember(item.id) { mutableStateOf(false) }
+
+            val shape = if (joinedCards) {
+                when {
+                    messages.size == 1 -> RoundedCornerShape(18.dp)
+                    index == 0 -> RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
+                    index == messages.lastIndex -> RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)
+                    else -> RoundedCornerShape(0.dp)
+                }
+            } else {
+                RoundedCornerShape(14.dp)
+            }
+
+            val outerPadBottom = if (joinedCards) 0.dp else 12.dp
+            val innerPadY = if (joinedCards) 20.dp else 12.dp
+
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = outerPadBottom)
+                    .clip(shape)
+                    .background(Ink.surface)
                     .clickable { onSelectMessage(item) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.Top
+                    .padding(horizontal = 14.dp, vertical = innerPadY)
             ) {
-                Box(modifier = Modifier.weight(0.52f)) {
-                    VideoThumbnailCard(
-                        thumbnailRes = item.thumbnailRes,
-                        duration = item.duration,
-                        playButtonSize = 38.dp,
-                        onClick = { onSelectMessage(item) }
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(0.48f)) {
-                    Text(
-                        text = item.title,
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = item.speaker,
-                                color = TextSecondary,
-                                fontSize = 13.sp
-                            )
-                            Text(
-                                text = item.date,
-                                color = TextSecondary,
-                                fontSize = 12.sp
-                            )
-                        }
-                        IconButton(
-                            onClick = { onDownloadMessage(item) },
-                            modifier = Modifier.size(34.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.width(136.dp)) {
+                        VideoThumbnailCard(
+                            thumbnailRes = item.thumbnailRes,
+                            playButtonSize = 36.dp,
+                            cornerRadius = 10.dp,
+                            onClick = { onSelectMessage(item) }
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${index + 1}. ${item.title}",
+                            style = Type.title.copy(fontSize = 16.sp),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = if (saved) Icons.Filled.CheckCircle else Icons.Filled.Download,
-                                contentDescription = if (saved) "Saved" else "Download",
-                                tint = if (saved) AccentBlue else TextSecondary,
-                                modifier = Modifier.size(20.dp)
+                            Text(
+                                text = "${item.date} | ${item.duration}",
+                                style = Type.meta.copy(fontSize = 12.sp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
+                            Spacer(Modifier.width(6.dp))
+                            Tap(onClick = { rowExpanded = !rowExpanded }, modifier = Modifier.size(30.dp)) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Lc(icon = L.drawable.lucide_ic_info, tint = Ink.text.copy(alpha = 0.85f), size = 20.dp)
+                                }
+                            }
+                            Spacer(Modifier.width(4.dp))
+                            Tap(onClick = { onDownloadMessage(item) }, modifier = Modifier.size(30.dp)) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Lc(
+                                        icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download_tray,
+                                        tint = Ink.download,
+                                        size = 21.dp
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = item.description,
+                    style = Type.body.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                    maxLines = if (rowExpanded) 8 else 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (joinedCards && index < messages.lastIndex) {
+                HorizontalDivider(
+                    color = Ink.text.copy(alpha = 0.08f),
+                    thickness = 0.5.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
             }
         }
 
-        item { Spacer(Modifier.height(20.dp)) }
+        item { Spacer(Modifier.height(24.dp)) }
     }
 }

@@ -19,23 +19,24 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fellowship.app.R
 import com.fellowship.app.model.MessageItem
-import com.fellowship.app.ui.components.ChurchBadge
+import com.fellowship.app.ui.components.ColoredStripesButton
 import com.fellowship.app.ui.components.VideoThumbnailCard
 import com.fellowship.app.ui.theme.*
 
 @Composable
 fun HomeScreen(
     latestMessage: MessageItem,
+    showFeatured: Boolean,
+    isSettingsOpen: Boolean,
+    onOpenSettings: () -> Unit,
     onOpenMessage: (MessageItem) -> Unit,
     onAuthAction: (String) -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PureBlack)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
     ) {
@@ -45,57 +46,50 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Welcome",
-                color = Color.White,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.ExtraBold
+            Text(text = "Welcome", style = Type.hero)
+            ColoredStripesButton(
+                isOpen = isSettingsOpen,
+                onClick = onOpenSettings
             )
-            ChurchBadge(size = 38.dp, active = false)
         }
 
         Spacer(Modifier.height(18.dp))
 
-        // Blue CTA card matching reference shot
+        // Borderless accent CTA card
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(AccentBlue)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Ink.accent)
                 .padding(horizontal = 18.dp, vertical = 20.dp)
         ) {
             Text(
                 text = "Get the full Fellowship Experience",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Medium
+                style = Type.title.copy(color = Ink.onAccent)
             )
             Spacer(Modifier.height(16.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Button(
                     onClick = { onAuthAction("Create an account") },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = AccentBlue
+                        containerColor = Ink.onAccent,
+                        contentColor = Ink.accent
                     ),
-                    shape = RoundedCornerShape(6.dp),
-                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
                 ) {
                     Text(
                         text = "Create an account",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
+                        style = Type.label.copy(color = Ink.accent, fontWeight = FontWeight.Bold)
                     )
                 }
                 TextButton(onClick = { onAuthAction("Sign in") }) {
                     Text(
                         text = "Sign in",
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
+                        style = Type.label.copy(color = Ink.onAccent, fontWeight = FontWeight.Bold)
                     )
                 }
             }
@@ -103,72 +97,54 @@ fun HomeScreen(
 
         Spacer(Modifier.height(28.dp))
 
+        Text(text = "Latest Message", style = Type.display)
+        Spacer(Modifier.height(10.dp))
+        Text(text = latestMessage.title, style = Type.title)
+        Spacer(Modifier.height(4.dp))
         Text(
-            text = "Latest Message",
-            color = Color.White,
-            fontSize = 32.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = latestMessage.title,
-            color = Color.White,
-            fontSize = 21.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = latestMessage.speaker,
-            color = Color.White,
-            fontSize = 15.sp
-        )
-        Text(
-            text = latestMessage.date,
-            color = TextSecondary,
-            fontSize = 14.sp
+            text = "${latestMessage.speaker} · ${latestMessage.date}",
+            style = Type.meta
         )
 
         Spacer(Modifier.height(14.dp))
 
         VideoThumbnailCard(
             thumbnailRes = latestMessage.thumbnailRes,
-            playButtonSize = 68.dp,
+            playButtonSize = 64.dp,
+            cornerRadius = 14.dp,
             onClick = { onOpenMessage(latestMessage) }
         )
 
-        Spacer(Modifier.height(30.dp))
-
-        // White featured card matching reference shot
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color.White)
-                .padding(horizontal = 18.dp, vertical = 20.dp)
-        ) {
-            Text(
-                text = "Resources & Notes",
-                color = TextOnLightMuted,
-                fontSize = 14.sp
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "Featured this month",
-                color = TextOnLight,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Spacer(Modifier.height(14.dp))
-            Image(
-                painter = painterResource(id = R.drawable.demo_featured_book),
-                contentDescription = "Featured devotional",
-                contentScale = ContentScale.Fit,
+        if (showFeatured) {
+            Spacer(Modifier.height(26.dp))
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(160.dp)
-            )
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White)
+                    .padding(horizontal = 18.dp, vertical = 20.dp)
+            ) {
+                Text(
+                    text = "RESOURCES & NOTES",
+                    style = Type.overline.copy(color = Color(0xFF575757))
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Featured this month",
+                    style = Type.display.copy(color = Color(0xFF141414))
+                )
+                Spacer(Modifier.height(14.dp))
+                Image(
+                    painter = painterResource(id = R.drawable.demo_featured_book),
+                    contentDescription = "Featured devotional",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(150.dp)
+                )
+            }
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(26.dp))
     }
 }

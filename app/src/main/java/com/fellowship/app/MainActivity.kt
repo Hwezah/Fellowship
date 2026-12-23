@@ -1,11 +1,11 @@
 package com.fellowship.app
 
 import android.Manifest
+import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.app.DownloadManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -14,7 +14,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,12 +29,12 @@ import com.fellowship.app.model.DemoContent
 import com.fellowship.app.ui.components.FellowshipBottomNav
 import com.fellowship.app.ui.components.NavTab
 import com.fellowship.app.ui.components.UpdateBanner
-import com.fellowship.app.ui.screens.GiveScreen
+import com.fellowship.app.ui.screens.BibleScreen
 import com.fellowship.app.ui.screens.HomeScreen
 import com.fellowship.app.ui.screens.MessagesScreen
+import com.fellowship.app.ui.screens.SettingsScreen
 import com.fellowship.app.ui.screens.UploadSheet
-import com.fellowship.app.ui.theme.FellowshipTheme
-import com.fellowship.app.ui.theme.PureBlack
+import com.fellowship.app.ui.theme.*
 import com.fellowship.app.update.AutoUpdater
 import com.fellowship.app.update.UpdateInfo
 import java.io.File
@@ -44,18 +43,30 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            FellowshipTheme {
-                FellowshipApp()
+            val context = LocalContext.current
+            var settings by remember { mutableStateOf(SettingsStore.load(context)) }
+            FellowshipTheme(settings = settings) {
+                FellowshipApp(
+                    settings = settings,
+                    onUpdateSettings = { updated ->
+                        settings = updated
+                        SettingsStore.save(context, updated)
+                    }
+                )
             }
         }
     }
 }
 
 @Composable
-private fun FellowshipApp() {
+private fun FellowshipApp(
+    settings: AppSettings,
+    onUpdateSettings: (AppSettings) -> Unit
+) {
     val context = LocalContext.current
     val messages = remember { DemoContent.messages }
     var selectedTab by remember { mutableStateOf(NavTab.HOME) }
+    var isSettingsOpen by remember { mutableStateOf(false) }
     var activeMessage by remember { mutableStateOf(messages.first()) }
     var showUploadSheet by remember { mutableStateOf(false) }
     var downloadedIds by remember { mutableStateOf(DownloadHelper.getDownloadedIds(context)) }
@@ -66,12 +77,10 @@ private fun FellowshipApp() {
     val prefs = remember { context.getSharedPreferences("fellowship_prefs", Context.MODE_PRIVATE) }
     var youtubeAccount by remember { mutableStateOf(prefs.getString("youtube_account", null)) }
 
-    // Check GitHub pre-release `phone-latest` on launch (WatchHub flow)
     LaunchedEffect(Unit) {
         updateInfo = AutoUpdater.checkForUpdate(context)
     }
 
-    // Prompt APK installer when update download finishes
     DisposableEffect(pendingUpdateDownloadId) {
         if (pendingUpdateDownloadId < 0L) return@DisposableEffect onDispose {}
         val receiver = object : BroadcastReceiver() {
@@ -91,7 +100,6 @@ private fun FellowshipApp() {
         onDispose { context.unregisterReceiver(receiver) }
     }
 
-    // Local video picker
     val pickVideoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
@@ -100,7 +108,6 @@ private fun FellowshipApp() {
         }
     }
 
-    // Camera capture
     val captureVideoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CaptureVideo()
     ) { success ->
@@ -123,28 +130,33 @@ private fun FellowshipApp() {
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) {
-            startCameraCapture()
-        } else {
-            Toast.makeText(context, "Camera permission is needed to record video", Toast.LENGTH_SHORT).show()
-        }
+        if (granted) startCameraCapture()
+        else Toast.makeText(context, "Camera permission is needed to record video", Toast.LENGTH_SHORT).show()
+    }
+
+    val rootModifier = if (isSettingsOpen) {
+        Modifier.fillMaxSize().grain()
+    } else {
+        Modifier.fillMaxSize().ambientBg(settings.bgGradient).grain()
     }
 
     Scaffold(
-        containerColor = PureBlack,
+        containerColor = Ink.bg,
         bottomBar = {
             FellowshipBottomNav(
+                navStyle = settings.navStyle,
                 selectedTab = selectedTab,
-                onSelectTab = { selectedTab = it },
+                isSettingsOpen = isSettingsOpen,
+                onSelectTab = {
+                    isSettingsOpen = false
+                    selectedTab = it
+                },
                 onOpenUpload = { showUploadSheet = true }
             )
         }
     ) { innerPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(PureBlack)
-                .padding(innerPadding)
+            modifier = rootModifier.padding(innerPadding)
         ) {
             val info = updateInfo
             if (info != null && info.isNewer && !dismissUpdate) {
@@ -159,41 +171,49 @@ private fun FellowshipApp() {
             }
 
             Box(modifier = Modifier.weight(1f)) {
-                when (selectedTab) {
-                    NavTab.HOME -> HomeScreen(
-                        latestMessage = messages.first(),
-                        onOpenMessage = {
-                            activeMessage = it
-                            selectedTab = NavTab.MESSAGES
-                        },
-                        onAuthAction = { label ->
-                            Toast.makeText(context, "$label coming soon", Toast.LENGTH_SHORT).show()
-                        }
+                if (isSettingsOpen) {
+                    SettingsScreen(
+                        settings = settings,
+                        youtubeAccount = youtubeAccount,
+                        onUpdateSettings = onUpdateSettings,
+                        onClose = { isSettingsOpen = false }
                     )
-
-                    NavTab.MESSAGES -> MessagesScreen(
-                        messages = messages,
-                        activeMessage = activeMessage,
-                        downloadedIds = downloadedIds,
-                        onSelectMessage = { activeMessage = it },
-                        onPlayMessage = {
-                            Toast.makeText(context, "Demo preview: \"${it.title}\"", Toast.LENGTH_SHORT).show()
-                        },
-                        onDownloadMessage = { item ->
-                            DownloadHelper.downloadMessage(context, item) { id ->
-                                downloadedIds = downloadedIds + id
+                } else {
+                    when (selectedTab) {
+                        NavTab.HOME -> HomeScreen(
+                            latestMessage = messages.first(),
+                            showFeatured = settings.showFeaturedOnHome,
+                            isSettingsOpen = isSettingsOpen,
+                            onOpenSettings = { isSettingsOpen = true },
+                            onOpenMessage = {
+                                activeMessage = it
+                                selectedTab = NavTab.MESSAGES
+                            },
+                            onAuthAction = { label ->
+                                Toast.makeText(context, "$label coming soon", Toast.LENGTH_SHORT).show()
                             }
-                        }
-                    )
+                        )
 
-                    NavTab.GIVE -> GiveScreen(
-                        onDonateClick = {
-                            Toast.makeText(context, "Giving flow coming soon", Toast.LENGTH_SHORT).show()
-                        },
-                        onAuthAction = { label ->
-                            Toast.makeText(context, "$label coming soon", Toast.LENGTH_SHORT).show()
-                        }
-                    )
+                        NavTab.MESSAGES -> MessagesScreen(
+                            messages = messages,
+                            activeMessage = activeMessage,
+                            downloadedIds = downloadedIds,
+                            joinedCards = settings.joinedCards,
+                            onSelectMessage = { activeMessage = it },
+                            onPlayMessage = {
+                                Toast.makeText(context, "Demo preview: \"${it.title}\"", Toast.LENGTH_SHORT).show()
+                            },
+                            onDownloadMessage = { item ->
+                                DownloadHelper.downloadMessage(context, item) { id ->
+                                    downloadedIds = downloadedIds + id
+                                }
+                            }
+                        )
+
+                        NavTab.BIBLE -> BibleScreen(
+                            defaultLang = settings.bibleLang
+                        )
+                    }
                 }
             }
         }
