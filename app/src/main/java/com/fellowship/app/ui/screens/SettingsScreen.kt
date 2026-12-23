@@ -108,7 +108,7 @@ fun SettingsScreen(
                 SettingsEntryItem(L.drawable.lucide_ic_users, "Switch profile", "Change to a different household member", SettingsPanel.ROOT)
             )
             val group2 = listOf(
-                SettingsEntryItem(L.drawable.lucide_ic_home, "Home screen", "Built-in rows and featured devotional cards", SettingsPanel.HOME),
+                SettingsEntryItem(L.drawable.lucide_ic_house, "Home screen", "Built-in rows and featured devotional cards", SettingsPanel.HOME),
                 SettingsEntryItem(L.drawable.lucide_ic_palette, "Appearance", "Theme, accent color, navigation and grain", SettingsPanel.APPEARANCE)
             )
             val group3 = listOf(

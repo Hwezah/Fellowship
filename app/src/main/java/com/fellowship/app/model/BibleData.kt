@@ -1,5 +1,7 @@
 package com.fellowship.app.model
 
+import com.fellowship.app.ui.theme.BibleLangMode
+
 data class BibleBook(
     val id: String,
     val english: String,

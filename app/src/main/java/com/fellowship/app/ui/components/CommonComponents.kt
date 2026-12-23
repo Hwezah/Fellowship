@@ -423,7 +423,7 @@ fun FellowshipBottomNav(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                NavIconSlot(activeHome, L.drawable.lucide_ic_home, Color.Transparent, big = true) { onSelectTab(NavTab.HOME) }
+                NavIconSlot(activeHome, L.drawable.lucide_ic_house, Color.Transparent, big = true) { onSelectTab(NavTab.HOME) }
                 NavIconSlot(activeLib, L.drawable.lucide_ic_library, Color.Transparent, big = true) { onSelectTab(NavTab.LIBRARY) }
                 NavPlusButton(onOpenUpload, size = 44.dp)
                 NavIconSlot(activeBible, R.drawable.ic_bible_flat, Color.Transparent, big = true) { onSelectTab(NavTab.BIBLE) }
@@ -443,7 +443,7 @@ fun FellowshipBottomNav(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NavIconSlot(activeHome, L.drawable.lucide_ic_home, Color.Transparent, big = true) { onSelectTab(NavTab.HOME) }
+                    NavIconSlot(activeHome, L.drawable.lucide_ic_house, Color.Transparent, big = true) { onSelectTab(NavTab.HOME) }
                     NavIconSlot(activeLib, L.drawable.lucide_ic_library, Color.Transparent, big = true) { onSelectTab(NavTab.LIBRARY) }
                     NavPlusButton(onOpenUpload, size = 44.dp)
                     NavIconSlot(activeBible, R.drawable.ic_bible_flat, Color.Transparent, big = true) { onSelectTab(NavTab.BIBLE) }
@@ -472,7 +472,7 @@ fun FellowshipBottomNav(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NavIconSlot(activeHome, L.drawable.lucide_ic_home, activeFill, big = true) { onSelectTab(NavTab.HOME) }
+                    NavIconSlot(activeHome, L.drawable.lucide_ic_house, activeFill, big = true) { onSelectTab(NavTab.HOME) }
                     NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, big = true) { onSelectTab(NavTab.LIBRARY) }
                     NavPlusButton(onOpenUpload, size = 46.dp)
                     NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, big = true) { onSelectTab(NavTab.BIBLE) }
