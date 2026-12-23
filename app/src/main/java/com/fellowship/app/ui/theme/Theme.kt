@@ -37,13 +37,17 @@ private fun flex(weight: Int) = Font(
     variationSettings = FontVariation.Settings(FontVariation.weight(weight))
 )
 
-val Sans = FontFamily(
-    flex(400),
-    flex(500),
-    flex(600),
-    flex(700),
-    flex(800)
-)
+val Sans: FontFamily = try {
+    FontFamily(
+        flex(400),
+        flex(500),
+        flex(600),
+        flex(700),
+        flex(800)
+    )
+} catch (_: Throwable) {
+    FontFamily.SansSerif
+}
 
 object Motion {
     fun <T> spatial() = spring<T>(dampingRatio = 0.85f, stiffness = 600f)

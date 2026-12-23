@@ -22,6 +22,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.fellowship.app.downloads.DownloadHelper
@@ -49,18 +53,29 @@ import java.io.File
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            val context = LocalContext.current
-            var settings by remember { mutableStateOf(SettingsStore.load(context)) }
-            FellowshipTheme(settings = settings) {
-                FellowshipApp(
-                    settings = settings,
-                    onUpdateSettings = { updated ->
-                        settings = updated
-                        SettingsStore.save(context, updated)
-                    }
-                )
+        try {
+            setContent {
+                val context = LocalContext.current
+                var settings by remember { mutableStateOf(SettingsStore.load(context)) }
+                FellowshipTheme(settings = settings) {
+                    FellowshipApp(
+                        settings = settings,
+                        onUpdateSettings = { updated ->
+                            settings = updated
+                            SettingsStore.save(context, updated)
+                        }
+                    )
+                }
             }
+        } catch (t: Throwable) {
+            val tv = android.widget.TextView(this).apply {
+                text = "Startup error:\n\n${t::class.java.simpleName}: ${t.message}\n\n${t.stackTraceToString().take(1200)}"
+                setTextColor(android.graphics.Color.WHITE)
+                setBackgroundColor(android.graphics.Color.BLACK)
+                setPadding(48, 80, 48, 48)
+                textSize = 13f
+            }
+            setContentView(android.widget.ScrollView(this).apply { addView(tv) })
         }
     }
 }
@@ -85,8 +100,24 @@ private fun FellowshipApp(
     val prefs = remember { context.getSharedPreferences("fellowship_prefs", Context.MODE_PRIVATE) }
     var youtubeAccount by remember { mutableStateOf(prefs.getString("youtube_account", null)) }
 
-    LaunchedEffect(Unit) {
-        updateInfo = AutoUpdater.checkForUpdate(context)
+    val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scope.launch {
+                    val fresh = AutoUpdater.checkForUpdate(context)
+                    if (fresh != null) {
+                        if (fresh.isNewer && fresh.publishedAt != updateInfo?.publishedAt) {
+                            dismissUpdate = false
+                        }
+                        updateInfo = fresh
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     DisposableEffect(pendingUpdateDownloadId) {
@@ -95,6 +126,7 @@ private fun FellowshipApp(
             override fun onReceive(ctx: Context?, intent: Intent?) {
                 val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
                 if (id == pendingUpdateDownloadId) {
+                    updateInfo?.let { AutoUpdater.markUpdatePrompted(context, it) }
                     AutoUpdater.launchInstallerIfPresent(context)
                 }
             }
