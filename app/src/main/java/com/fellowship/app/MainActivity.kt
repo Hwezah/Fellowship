@@ -52,21 +52,23 @@ import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        val crashFile = File(filesDir, "last_crash.txt")
         val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
-                val report = "${throwable::class.java.name}: ${throwable.message}\n\n${throwable.stackTraceToString().take(3500)}"
-                val i = Intent(applicationContext, CrashActivity::class.java).apply {
-                    putExtra("crash_report", report)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                }
-                applicationContext.startActivity(i)
-                android.os.Process.killProcess(android.os.Process.myPid())
-            } catch (_: Throwable) {
-                prevHandler?.uncaughtException(thread, throwable)
-            }
+                val report = "${throwable::class.java.name}: ${throwable.message}\n\n${throwable.stackTraceToString().take(4000)}"
+                crashFile.writeText(report)
+            } catch (_: Throwable) {}
+            prevHandler?.uncaughtException(thread, throwable)
         }
         super.onCreate(savedInstanceState)
+
+        if (crashFile.exists()) {
+            val report = runCatching { crashFile.readText() }.getOrDefault("Unable to read crash log.")
+            showCrashView(report, crashFile)
+            return
+        }
+
         try {
             setContent {
                 val context = LocalContext.current
@@ -82,15 +84,53 @@ class MainActivity : ComponentActivity() {
                 }
             }
         } catch (t: Throwable) {
-            val tv = android.widget.TextView(this).apply {
-                text = "Startup error:\n\n${t::class.java.simpleName}: ${t.message}\n\n${t.stackTraceToString().take(1200)}"
-                setTextColor(android.graphics.Color.WHITE)
-                setBackgroundColor(android.graphics.Color.BLACK)
-                setPadding(48, 80, 48, 48)
-                textSize = 13f
-            }
-            setContentView(android.widget.ScrollView(this).apply { addView(tv) })
+            val report = "${t::class.java.name}: ${t.message}\n\n${t.stackTraceToString().take(4000)}"
+            runCatching { crashFile.writeText(report) }
+            showCrashView(report, crashFile)
         }
+    }
+
+    private fun showCrashView(report: String, crashFile: File) {
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setBackgroundColor(android.graphics.Color.BLACK)
+            setPadding(36, 96, 36, 48)
+        }
+        val title = android.widget.TextView(this).apply {
+            text = "Fellowship Crash Log"
+            setTextColor(android.graphics.Color.parseColor("#FF4B6E"))
+            textSize = 20f
+            setPadding(0, 0, 0, 16)
+        }
+        val copyBtn = android.widget.Button(this).apply {
+            text = "Copy Crash Log"
+            setOnClickListener {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("fellowship_crash", report))
+                Toast.makeText(this@MainActivity, "Copied!", Toast.LENGTH_SHORT).show()
+            }
+        }
+        val retryBtn = android.widget.Button(this).apply {
+            text = "Clear & Retry App"
+            setOnClickListener {
+                crashFile.delete()
+                recreate()
+            }
+        }
+        val scroll = android.widget.ScrollView(this)
+        val body = android.widget.TextView(this).apply {
+            text = report
+            setTextColor(android.graphics.Color.WHITE)
+            textSize = 12f
+            setPadding(0, 24, 0, 24)
+            setTextIsSelectable(true)
+        }
+        scroll.addView(body)
+        root.addView(title)
+        root.addView(copyBtn)
+        root.addView(retryBtn)
+        root.addView(scroll)
+        setContentView(root)
     }
 }
 
