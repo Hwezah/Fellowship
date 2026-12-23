@@ -62,7 +62,7 @@ fun GiveScreen(
 
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp)) {
             Text(
-                text = ""With your help, we will continue to share God's love, encourage our home church family, and reach our neighbors with hope and practical care."",
+                text = "\"With your help, we will continue to share God's love, encourage our home church family, and reach our neighbors with hope and practical care.\"",
                 color = Color.White,
                 fontSize = 15.sp,
                 lineHeight = 22.sp

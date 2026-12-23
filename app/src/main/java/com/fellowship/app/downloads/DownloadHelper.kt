@@ -29,7 +29,7 @@ object DownloadHelper {
             onMarkedDownloaded(item.id)
             Toast.makeText(
                 context,
-                "Saved "${item.title}" (demo offline queue)",
+                "Saved \"${item.title}\" (demo offline queue)",
                 Toast.LENGTH_SHORT
             ).show()
             return
@@ -51,7 +51,7 @@ object DownloadHelper {
 
         markDownloaded(context, item.id)
         onMarkedDownloaded(item.id)
-        Toast.makeText(context, "Downloading "${item.title}"…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Downloading \"${item.title}\"…", Toast.LENGTH_SHORT).show()
     }
 
     private fun markDownloaded(context: Context, id: String) {

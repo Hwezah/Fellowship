@@ -177,7 +177,7 @@ private fun FellowshipApp() {
                         downloadedIds = downloadedIds,
                         onSelectMessage = { activeMessage = it },
                         onPlayMessage = {
-                            Toast.makeText(context, "Demo preview: "${it.title}"", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Demo preview: \"${it.title}\"", Toast.LENGTH_SHORT).show()
                         },
                         onDownloadMessage = { item ->
                             DownloadHelper.downloadMessage(context, item) { id ->
