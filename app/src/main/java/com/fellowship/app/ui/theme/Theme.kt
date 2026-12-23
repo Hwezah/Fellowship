@@ -197,7 +197,9 @@ data class AppSettings(
     val wifiOnlyDownloads: Boolean = true,
     val showFeaturedOnHome: Boolean = true,
     val miniPlayerEnabled: Boolean = true,
-    val bibleLang: BibleLangMode = BibleLangMode.BOTH
+    val bibleLang: BibleLangMode = BibleLangMode.BOTH,
+    val streamingResolution: String = "Auto",
+    val downloadResolution: String = "720p"
 )
 
 object SettingsStore {
@@ -215,7 +217,9 @@ object SettingsStore {
             wifiOnlyDownloads = p.getBoolean("wifiOnlyDownloads", true),
             showFeaturedOnHome = p.getBoolean("showFeaturedOnHome", true),
             miniPlayerEnabled = p.getBoolean("miniPlayerEnabled", true),
-            bibleLang = runCatching { BibleLangMode.valueOf(p.getString("bibleLang", BibleLangMode.BOTH.name)!!) }.getOrDefault(BibleLangMode.BOTH)
+            bibleLang = runCatching { BibleLangMode.valueOf(p.getString("bibleLang", BibleLangMode.BOTH.name)!!) }.getOrDefault(BibleLangMode.BOTH),
+            streamingResolution = p.getString("streamingResolution", "Auto") ?: "Auto",
+            downloadResolution = p.getString("downloadResolution", "720p") ?: "720p"
         )
     }
 
@@ -231,6 +235,8 @@ object SettingsStore {
             .putBoolean("showFeaturedOnHome", s.showFeaturedOnHome)
             .putBoolean("miniPlayerEnabled", s.miniPlayerEnabled)
             .putString("bibleLang", s.bibleLang.name)
+            .putString("streamingResolution", s.streamingResolution)
+            .putString("downloadResolution", s.downloadResolution)
             .apply()
     }
 }
