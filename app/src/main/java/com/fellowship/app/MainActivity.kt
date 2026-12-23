@@ -52,6 +52,20 @@ import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                val report = "${throwable::class.java.name}: ${throwable.message}\n\n${throwable.stackTraceToString().take(3500)}"
+                val i = Intent(applicationContext, CrashActivity::class.java).apply {
+                    putExtra("crash_report", report)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                }
+                applicationContext.startActivity(i)
+                android.os.Process.killProcess(android.os.Process.myPid())
+            } catch (_: Throwable) {
+                prevHandler?.uncaughtException(thread, throwable)
+            }
+        }
         super.onCreate(savedInstanceState)
         try {
             setContent {
