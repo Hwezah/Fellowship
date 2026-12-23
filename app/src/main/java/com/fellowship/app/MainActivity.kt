@@ -25,12 +25,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.fellowship.app.downloads.DownloadHelper
+import com.fellowship.app.downloads.MediaFormat
+import com.fellowship.app.model.MessageItem
+import com.fellowship.app.ui.components.BottomSheet
+import com.fellowship.app.ui.components.OpenSheets
+import com.fellowship.app.ui.components.SheetAction
 import com.fellowship.app.model.DemoContent
 import com.fellowship.app.ui.components.FellowshipBottomNav
 import com.fellowship.app.ui.components.NavTab
 import com.fellowship.app.ui.components.UpdateBanner
 import com.fellowship.app.ui.screens.BibleScreen
 import com.fellowship.app.ui.screens.HomeScreen
+import com.fellowship.app.ui.screens.LibraryScreen
+import com.fellowship.app.ui.screens.SearchScreen
 import com.fellowship.app.ui.screens.MessagesScreen
 import com.fellowship.app.ui.screens.SettingsScreen
 import com.fellowship.app.ui.screens.UploadSheet
@@ -69,6 +76,7 @@ private fun FellowshipApp(
     var isSettingsOpen by remember { mutableStateOf(false) }
     var activeMessage by remember { mutableStateOf(messages.first()) }
     var showUploadSheet by remember { mutableStateOf(false) }
+    var actionMessage by remember { mutableStateOf<MessageItem?>(null) }
     var downloadedIds by remember { mutableStateOf(DownloadHelper.getDownloadedIds(context)) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var dismissUpdate by remember { mutableStateOf(false) }
@@ -143,16 +151,18 @@ private fun FellowshipApp(
     Scaffold(
         containerColor = Ink.bg,
         bottomBar = {
-            FellowshipBottomNav(
-                navStyle = settings.navStyle,
-                selectedTab = selectedTab,
-                isSettingsOpen = isSettingsOpen,
-                onSelectTab = {
-                    isSettingsOpen = false
-                    selectedTab = it
-                },
-                onOpenUpload = { showUploadSheet = true }
-            )
+            if (OpenSheets.count == 0) {
+                FellowshipBottomNav(
+                    navStyle = settings.navStyle,
+                    selectedTab = selectedTab,
+                    isSettingsOpen = isSettingsOpen,
+                    onSelectTab = {
+                        isSettingsOpen = false
+                        selectedTab = it
+                    },
+                    onOpenUpload = { showUploadSheet = true }
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -204,18 +214,68 @@ private fun FellowshipApp(
                                 Toast.makeText(context, "Demo preview: \"${it.title}\"", Toast.LENGTH_SHORT).show()
                             },
                             onDownloadMessage = { item ->
-                                DownloadHelper.downloadMessage(context, item) { id ->
-                                    downloadedIds = downloadedIds + id
-                                }
+                                actionMessage = item
                             }
+                        )
+
+                        NavTab.LIBRARY -> LibraryScreen(
+                            messages = messages,
+                            downloadedIds = downloadedIds,
+                            joinedCards = settings.joinedCards,
+                            onOpenMessage = {
+                                activeMessage = it
+                                selectedTab = NavTab.MESSAGES
+                            },
+                            onDownloadOrShare = { actionMessage = it }
                         )
 
                         NavTab.BIBLE -> BibleScreen(
                             defaultLang = settings.bibleLang
                         )
+
+                        NavTab.SEARCH -> SearchScreen(
+                            messages = messages,
+                            bibleLang = settings.bibleLang,
+                            onOpenMessage = {
+                                activeMessage = it
+                                selectedTab = NavTab.MESSAGES
+                            }
+                        )
                     }
                 }
             }
+        }
+    }
+
+    val sheetItem = actionMessage
+    if (sheetItem != null) {
+        BottomSheet(
+            title = sheetItem.title,
+            onDismiss = { actionMessage = null }
+        ) {
+            MediaFormat.entries.forEach { fmt ->
+                SheetAction(
+                    label = "Download ${fmt.label}",
+                    hint = if (fmt == MediaFormat.VIDEO_MP4) "${fmt.hint} · ${settings.downloadResolution}" else fmt.hint,
+                    icon = com.fellowship.app.R.drawable.ic_download_tray,
+                    tint = Ink.download,
+                    onClick = {
+                        DownloadHelper.downloadMessage(context, sheetItem, fmt, settings.downloadResolution) { id ->
+                            downloadedIds = downloadedIds + id
+                        }
+                        actionMessage = null
+                    }
+                )
+            }
+            SheetAction(
+                label = "Share sermon notes / link",
+                hint = "Opens Android share sheet",
+                icon = com.composables.icons.lucide.R.drawable.lucide_ic_share_2,
+                onClick = {
+                    DownloadHelper.shareMessage(context, sheetItem, MediaFormat.NOTES_TXT)
+                    actionMessage = null
+                }
+            )
         }
     }
 

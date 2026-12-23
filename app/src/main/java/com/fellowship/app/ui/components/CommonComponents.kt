@@ -55,8 +55,10 @@ import com.fellowship.app.update.UpdateInfo
 
 enum class NavTab {
     HOME,
-    MESSAGES,
-    BIBLE
+    LIBRARY,
+    BIBLE,
+    SEARCH,
+    MESSAGES
 }
 
 @Composable
@@ -404,6 +406,10 @@ fun FellowshipBottomNav(
 ) {
     val face = if (Ink.isDark) Color(0xFF171717) else Ink.surface2
     val activeFill = if (Ink.isDark) NAV_DARK else Ink.surface
+    val activeHome = !isSettingsOpen && selectedTab == NavTab.HOME
+    val activeLib = !isSettingsOpen && (selectedTab == NavTab.LIBRARY || selectedTab == NavTab.MESSAGES)
+    val activeBible = !isSettingsOpen && selectedTab == NavTab.BIBLE
+    val activeSearch = !isSettingsOpen && selectedTab == NavTab.SEARCH
 
     when (navStyle) {
         NavStyle.FLAT -> {
@@ -416,10 +422,11 @@ fun FellowshipBottomNav(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                NavIconSlot(selected = !isSettingsOpen && selectedTab == NavTab.HOME, icon = L.drawable.lucide_ic_home, activeFill = Color.Transparent, big = true) { onSelectTab(NavTab.HOME) }
-                NavIconSlot(selected = !isSettingsOpen && selectedTab == NavTab.MESSAGES, icon = R.drawable.ic_play_thin, activeFill = Color.Transparent, big = true) { onSelectTab(NavTab.MESSAGES) }
-                NavPlusButton(onOpenUpload, size = 46.dp)
-                NavIconSlot(selected = !isSettingsOpen && selectedTab == NavTab.BIBLE, icon = R.drawable.ic_bible_flat, activeFill = Color.Transparent, big = true) { onSelectTab(NavTab.BIBLE) }
+                NavIconSlot(activeHome, L.drawable.lucide_ic_home, Color.Transparent, big = true) { onSelectTab(NavTab.HOME) }
+                NavIconSlot(activeLib, L.drawable.lucide_ic_library, Color.Transparent, big = true) { onSelectTab(NavTab.LIBRARY) }
+                NavPlusButton(onOpenUpload, size = 44.dp)
+                NavIconSlot(activeBible, R.drawable.ic_bible_flat, Color.Transparent, big = true) { onSelectTab(NavTab.BIBLE) }
+                NavIconSlot(activeSearch, R.drawable.ic_search_thin, Color.Transparent, big = true) { onSelectTab(NavTab.SEARCH) }
             }
         }
         NavStyle.GRADIENT -> {
@@ -435,14 +442,16 @@ fun FellowshipBottomNav(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NavIconSlot(selected = !isSettingsOpen && selectedTab == NavTab.HOME, icon = L.drawable.lucide_ic_home, activeFill = Color.Transparent, big = true) { onSelectTab(NavTab.HOME) }
-                    NavIconSlot(selected = !isSettingsOpen && selectedTab == NavTab.MESSAGES, icon = R.drawable.ic_play_thin, activeFill = Color.Transparent, big = true) { onSelectTab(NavTab.MESSAGES) }
-                    NavPlusButton(onOpenUpload, size = 48.dp)
-                    NavIconSlot(selected = !isSettingsOpen && selectedTab == NavTab.BIBLE, icon = R.drawable.ic_bible_flat, activeFill = Color.Transparent, big = true) { onSelectTab(NavTab.BIBLE) }
+                    NavIconSlot(activeHome, L.drawable.lucide_ic_home, Color.Transparent, big = true) { onSelectTab(NavTab.HOME) }
+                    NavIconSlot(activeLib, L.drawable.lucide_ic_library, Color.Transparent, big = true) { onSelectTab(NavTab.LIBRARY) }
+                    NavPlusButton(onOpenUpload, size = 44.dp)
+                    NavIconSlot(activeBible, R.drawable.ic_bible_flat, Color.Transparent, big = true) { onSelectTab(NavTab.BIBLE) }
+                    NavIconSlot(activeSearch, R.drawable.ic_search_thin, Color.Transparent, big = true) { onSelectTab(NavTab.SEARCH) }
                 }
             }
         }
-        NavStyle.PILL_SPLIT -> {
+        NavStyle.PILL_COMPACT, NavStyle.PILL_SPLIT -> {
+            // Exact WatchHub Split Pill: [Home | Library | + | Bible]  (Search)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -458,45 +467,30 @@ fun FellowshipBottomNav(
                         .evenShadow(null, Ink.isDark)
                         .clip(RoundedCornerShape(50))
                         .background(face)
-                        .padding(horizontal = 10.dp),
+                        .padding(horizontal = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NavIconSlot(selected = !isSettingsOpen && selectedTab == NavTab.HOME, icon = L.drawable.lucide_ic_home, activeFill = activeFill, big = true) { onSelectTab(NavTab.HOME) }
-                    NavIconSlot(selected = !isSettingsOpen && selectedTab == NavTab.MESSAGES, icon = R.drawable.ic_play_thin, activeFill = activeFill, big = true) { onSelectTab(NavTab.MESSAGES) }
-                    NavIconSlot(selected = !isSettingsOpen && selectedTab == NavTab.BIBLE, icon = R.drawable.ic_bible_flat, activeFill = activeFill, big = true) { onSelectTab(NavTab.BIBLE) }
+                    NavIconSlot(activeHome, L.drawable.lucide_ic_home, activeFill, big = true) { onSelectTab(NavTab.HOME) }
+                    NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, big = true) { onSelectTab(NavTab.LIBRARY) }
+                    NavPlusButton(onOpenUpload, size = 46.dp)
+                    NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, big = true) { onSelectTab(NavTab.BIBLE) }
                 }
                 Box(
                     modifier = Modifier
                         .size(66.dp)
                         .evenShadow(null, Ink.isDark)
                         .clip(CircleShape)
-                        .background(Ink.accent)
-                        .clickable(onClick = onOpenUpload),
+                        .background(if (activeSearch) activeFill else face)
+                        .clickable { onSelectTab(NavTab.SEARCH) },
                     contentAlignment = Alignment.Center
                 ) {
-                    Lc(icon = L.drawable.lucide_ic_plus, tint = Ink.onAccent, size = 34.dp)
+                    Lc(
+                        icon = R.drawable.ic_search_thin,
+                        tint = if (activeSearch) Ink.accent else Ink.text.copy(alpha = 0.9f),
+                        size = 28.dp
+                    )
                 }
-            }
-        }
-        NavStyle.PILL_COMPACT -> {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp, top = 6.dp)
-                    .height(66.dp)
-                    .evenShadow(null, Ink.isDark)
-                    .clip(RoundedCornerShape(50))
-                    .background(face)
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                NavIconSlot(selected = !isSettingsOpen && selectedTab == NavTab.HOME, icon = L.drawable.lucide_ic_home, activeFill = activeFill, big = true) { onSelectTab(NavTab.HOME) }
-                NavIconSlot(selected = !isSettingsOpen && selectedTab == NavTab.MESSAGES, icon = R.drawable.ic_play_thin, activeFill = activeFill, big = true) { onSelectTab(NavTab.MESSAGES) }
-                NavPlusButton(onOpenUpload, size = 48.dp)
-                NavIconSlot(selected = !isSettingsOpen && selectedTab == NavTab.BIBLE, icon = R.drawable.ic_bible_flat, activeFill = activeFill, big = true) { onSelectTab(NavTab.BIBLE) }
             }
         }
     }
@@ -515,7 +509,7 @@ private fun NavIconSlot(
     Tap(onClick = onClick, shape = RoundedCornerShape(50)) {
         Box(
             modifier = Modifier
-                .width(if (big) 62.dp else 52.dp)
+                .width(if (big) 58.dp else 50.dp)
                 .height(if (big) 48.dp else 42.dp)
                 .clip(RoundedCornerShape(50))
                 .background(bg),

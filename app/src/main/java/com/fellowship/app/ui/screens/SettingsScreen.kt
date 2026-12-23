@@ -27,11 +27,17 @@ import com.fellowship.app.ui.components.ColoredStripesButton
 import com.fellowship.app.ui.components.Lc
 import com.fellowship.app.ui.components.SearchPill
 import com.fellowship.app.ui.components.Tap
+import com.fellowship.app.ui.components.BareInput
+import com.fellowship.app.ui.components.BottomSheet
+import com.fellowship.app.ui.components.Option
+import com.fellowship.app.ui.components.SheetAction
+import com.fellowship.app.ui.components.Sheet
 import com.fellowship.app.ui.components.Toggle
 import com.fellowship.app.ui.theme.*
 
 private enum class SettingsPanel(val title: String) {
     ROOT("Settings"),
+    ACCOUNT("Account"),
     APPEARANCE("Appearance"),
     HOME("Home screen"),
     PLAYBACK("Playback"),
@@ -56,6 +62,8 @@ fun SettingsScreen(
 ) {
     var activePanel by remember { mutableStateOf(SettingsPanel.ROOT) }
     var search by remember { mutableStateOf("") }
+    var signedInEmail by remember { mutableStateOf<String?>(null) }
+    var showAuthSheet by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -99,7 +107,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(20.dp))
 
             val group1 = listOf(
-                SettingsEntryItem(L.drawable.lucide_ic_user, "Account", "Profile, Fellowship ID and sign-in", SettingsPanel.ROOT),
+                SettingsEntryItem(L.drawable.lucide_ic_user, "Account", if (signedInEmail == null) "Sign in or create a Fellowship account" else "Signed in: $signedInEmail", SettingsPanel.ACCOUNT),
                 SettingsEntryItem(L.drawable.lucide_ic_users, "Switch profile", "Change to a different household member", SettingsPanel.ROOT)
             )
             val group2 = listOf(
@@ -117,13 +125,35 @@ fun SettingsScreen(
             fun filterGroup(items: List<SettingsEntryItem>) =
                 if (q.isEmpty()) items else items.filter { it.title.lowercase().contains(q) || it.subtitle.lowercase().contains(q) }
 
-            EntryGroupCard(filterGroup(group1)) { }
+            EntryGroupCard(filterGroup(group1)) { item -> activePanel = item.panel }
             Spacer(Modifier.height(14.dp))
             EntryGroupCard(filterGroup(group2)) { item -> activePanel = item.panel }
             Spacer(Modifier.height(14.dp))
             EntryGroupCard(filterGroup(group3)) { item -> activePanel = item.panel }
         } else {
             when (activePanel) {
+                SettingsPanel.ACCOUNT -> {
+                    Section(
+                        title = "Fellowship Account",
+                        hint = if (signedInEmail == null) "Mock auth preview — sign in to sync messages, notes, and saved Bible verses later." else "Signed in as $signedInEmail"
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Ink.accent)
+                                .clickable {
+                                    if (signedInEmail == null) showAuthSheet = true
+                                    else signedInEmail = null
+                                }
+                                .padding(horizontal = 20.dp, vertical = 12.dp)
+                        ) {
+                            Text(
+                                text = if (signedInEmail == null) "Sign in / Create account" else "Sign out",
+                                style = Type.label.copy(color = Ink.onAccent, fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+                }
                 SettingsPanel.APPEARANCE -> AppearancePanel(settings, onUpdateSettings)
                 SettingsPanel.HOME -> {
                     ToggleSection(
@@ -133,18 +163,70 @@ fun SettingsScreen(
                     ) { onUpdateSettings(settings.copy(showFeaturedOnHome = it)) }
                 }
                 SettingsPanel.PLAYBACK -> {
+                    var showStreamRes by remember { mutableStateOf(false) }
+                    Section(
+                        title = "Streaming resolution",
+                        hint = "Current: ${settings.streamingResolution}"
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Ink.surface2)
+                                .clickable { showStreamRes = true }
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        ) {
+                            Text("Choose quality", style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold))
+                        }
+                    }
                     ToggleSection(
                         title = "Mini player",
                         hint = "Keep YouTube messages playing in a compact bar when browsing",
                         checked = settings.miniPlayerEnabled
                     ) { onUpdateSettings(settings.copy(miniPlayerEnabled = it)) }
+                    if (showStreamRes) {
+                        Sheet(
+                            title = "Streaming resolution",
+                            options = listOf("Auto", "1080p", "720p", "480p", "360p").map {
+                                Option(it, it, tag = if (it == "1080p") "HD" else if (it == "Auto") "Best" else null)
+                            },
+                            selected = settings.streamingResolution,
+                            onPick = { onUpdateSettings(settings.copy(streamingResolution = it)) },
+                            onDismiss = { showStreamRes = false }
+                        )
+                    }
                 }
                 SettingsPanel.DOWNLOADS -> {
+                    var showDlRes by remember { mutableStateOf(false) }
+                    Section(
+                        title = "Download resolution",
+                        hint = "Current: ${settings.downloadResolution}"
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Ink.surface2)
+                                .clickable { showDlRes = true }
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        ) {
+                            Text("Choose quality", style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold))
+                        }
+                    }
                     ToggleSection(
                         title = "Download on Wi-Fi only",
                         hint = "Pause sermon downloads until connected to Wi-Fi",
                         checked = settings.wifiOnlyDownloads
                     ) { onUpdateSettings(settings.copy(wifiOnlyDownloads = it)) }
+                    if (showDlRes) {
+                        Sheet(
+                            title = "Download resolution",
+                            options = listOf("1080p", "720p", "480p", "360p", "Audio only").map {
+                                Option(it, it, tag = if (it == "1080p") "HD" else if (it == "Audio only") "Saver" else null)
+                            },
+                            selected = settings.downloadResolution,
+                            onPick = { onUpdateSettings(settings.copy(downloadResolution = it)) },
+                            onDismiss = { showDlRes = false }
+                        )
+                    }
                 }
                 SettingsPanel.YOUTUBE -> {
                     Section(
@@ -178,6 +260,50 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(30.dp))
+    }
+
+    if (showAuthSheet) {
+        var emailInput by remember { mutableStateOf("") }
+        var passwordInput by remember { mutableStateOf("") }
+        BottomSheet(
+            title = "Sign in to Fellowship",
+            onDismiss = { showAuthSheet = false },
+            rail = Ink.accent
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Text("Demo Auth — real backend sign-in will plug in here later.", style = Type.meta.copy(color = Ink.faint))
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(50)).background(Ink.surface2).padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BareInput(value = emailInput, onValue = { emailInput = it }, placeholder = "Email address", modifier = Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(50)).background(Ink.surface2).padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BareInput(value = passwordInput, onValue = { passwordInput = it }, placeholder = "Password", modifier = Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(16.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Ink.accent)
+                        .clickable {
+                            signedInEmail = emailInput.trim().ifEmpty { "member@fellowship.church" }
+                            showAuthSheet = false
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Continue", style = Type.label.copy(color = Ink.onAccent, fontWeight = FontWeight.Bold))
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
     }
 }
 
