@@ -90,10 +90,7 @@ fun SettingsScreen(
                 }
                 Text(text = activePanel.title, style = Type.hero.copy(fontSize = 34.sp))
             }
-            ColoredStripesButton(
-                isOpen = true,
-                onClick = onClose
-            )
+            // Settings toggle lives in the bottom-right circular nav button
         }
 
         Spacer(Modifier.height(16.dp))

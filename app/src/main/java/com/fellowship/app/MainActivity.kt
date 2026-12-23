@@ -160,7 +160,8 @@ private fun FellowshipApp(
                         isSettingsOpen = false
                         selectedTab = it
                     },
-                    onOpenUpload = { showUploadSheet = true }
+                    onOpenUpload = { showUploadSheet = true },
+                    onToggleSettings = { isSettingsOpen = !isSettingsOpen }
                 )
             }
         }

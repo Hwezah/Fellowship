@@ -47,10 +47,7 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(text = "Welcome", style = Type.hero)
-            ColoredStripesButton(
-                isOpen = isSettingsOpen,
-                onClick = onOpenSettings
-            )
+            // Settings moved to the bottom-right circular nav button
         }
 
         Spacer(Modifier.height(18.dp))

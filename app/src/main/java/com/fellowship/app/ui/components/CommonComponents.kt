@@ -402,7 +402,8 @@ fun FellowshipBottomNav(
     selectedTab: NavTab,
     isSettingsOpen: Boolean,
     onSelectTab: (NavTab) -> Unit,
-    onOpenUpload: () -> Unit
+    onOpenUpload: () -> Unit,
+    onToggleSettings: () -> Unit
 ) {
     val face = if (Ink.isDark) Color(0xFF171717) else Ink.surface2
     val activeFill = if (Ink.isDark) NAV_DARK else Ink.surface
@@ -426,7 +427,7 @@ fun FellowshipBottomNav(
                 NavIconSlot(activeLib, L.drawable.lucide_ic_library, Color.Transparent, big = true) { onSelectTab(NavTab.LIBRARY) }
                 NavPlusButton(onOpenUpload, size = 44.dp)
                 NavIconSlot(activeBible, R.drawable.ic_bible_flat, Color.Transparent, big = true) { onSelectTab(NavTab.BIBLE) }
-                NavIconSlot(activeSearch, R.drawable.ic_search_thin, Color.Transparent, big = true) { onSelectTab(NavTab.SEARCH) }
+                ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
             }
         }
         NavStyle.GRADIENT -> {
@@ -446,7 +447,7 @@ fun FellowshipBottomNav(
                     NavIconSlot(activeLib, L.drawable.lucide_ic_library, Color.Transparent, big = true) { onSelectTab(NavTab.LIBRARY) }
                     NavPlusButton(onOpenUpload, size = 44.dp)
                     NavIconSlot(activeBible, R.drawable.ic_bible_flat, Color.Transparent, big = true) { onSelectTab(NavTab.BIBLE) }
-                    NavIconSlot(activeSearch, R.drawable.ic_search_thin, Color.Transparent, big = true) { onSelectTab(NavTab.SEARCH) }
+                    ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
                 }
             }
         }
@@ -481,15 +482,10 @@ fun FellowshipBottomNav(
                         .size(66.dp)
                         .evenShadow(null, Ink.isDark)
                         .clip(CircleShape)
-                        .background(if (activeSearch) activeFill else face)
-                        .clickable { onSelectTab(NavTab.SEARCH) },
+                        .background(if (isSettingsOpen) activeFill else face),
                     contentAlignment = Alignment.Center
                 ) {
-                    Lc(
-                        icon = R.drawable.ic_search_thin,
-                        tint = if (activeSearch) Ink.accent else Ink.text.copy(alpha = 0.9f),
-                        size = 28.dp
-                    )
+                    ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
                 }
             }
         }
