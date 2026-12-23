@@ -180,7 +180,6 @@ private fun FellowshipApp(
             override fun onReceive(ctx: Context?, intent: Intent?) {
                 val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
                 if (id == pendingUpdateDownloadId) {
-                    updateInfo?.let { AutoUpdater.markUpdatePrompted(context, it) }
                     AutoUpdater.launchInstallerIfPresent(context)
                 }
             }
