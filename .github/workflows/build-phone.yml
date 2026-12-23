@@ -1,0 +1,56 @@
+name: Build Phone APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - "gemini-*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build arm64-v8a Debug APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Prepare APK artifact
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/fellowship-arm64.apk
+
+      - name: Upload phone-apks artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-apks
+          path: dist/fellowship-arm64.apk
+          retention-days: 14
+
+      - name: Publish phone-latest pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: phone-latest
+          name: "Fellowship Phone Latest (Build #${{ github.run_number }})"
+          body: |
+            Automated arm64-v8a build #${{ github.run_number }} from `${{ github.sha }}`.
+          prerelease: true
+          make_latest: "false"
+          files: dist/fellowship-arm64.apk
