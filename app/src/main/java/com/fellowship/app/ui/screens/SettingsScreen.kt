@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.R as L
+import com.fellowship.app.BuildConfig
 import com.fellowship.app.R
 import com.fellowship.app.downloads.DownloadHelper
 import com.fellowship.app.model.BibleApi
@@ -153,10 +154,32 @@ fun SettingsScreen(
             EntryGroupCard(filterGroup(group3)) { activePanel = it.panel }
             Spacer(Modifier.height(14.dp))
             val group4 = listOf(
-                SettingsEntryItem(L.drawable.lucide_ic_refresh_cw, "Check for updates", "Auto-download latest phone build", SettingsPanel.UPDATES),
+                SettingsEntryItem(
+                    L.drawable.lucide_ic_refresh_cw,
+                    "Check for updates",
+                    "You have version ${BuildConfig.VERSION_NAME} (Build #${BuildConfig.VERSION_CODE})",
+                    SettingsPanel.UPDATES
+                ),
                 SettingsEntryItem(L.drawable.lucide_ic_file_text, "Last crash report", "Read or share diagnostic log", SettingsPanel.CRASH)
             )
-            EntryGroupCard(filterGroup(group4)) { activePanel = it.panel }
+            EntryGroupCard(filterGroup(group4)) { item ->
+                if (item.panel == SettingsPanel.UPDATES) {
+                    Toast.makeText(context, "Checking for updates…", Toast.LENGTH_SHORT).show()
+                    scope.launch {
+                        val fresh = AutoUpdater.checkForUpdate(context)
+                        when {
+                            fresh == null -> Toast.makeText(context, "Could not reach GitHub", Toast.LENGTH_SHORT).show()
+                            fresh.isNewer -> {
+                                AutoUpdater.downloadAndPromptInstall(context, fresh)
+                                Toast.makeText(context, "Downloading Build #${fresh.buildNumber}…", Toast.LENGTH_SHORT).show()
+                            }
+                            else -> Toast.makeText(context, "You're on the latest build (#${BuildConfig.VERSION_CODE})", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                } else {
+                    activePanel = item.panel
+                }
+            }
         } else {
             when (activePanel) {
                 SettingsPanel.ACCOUNT -> {

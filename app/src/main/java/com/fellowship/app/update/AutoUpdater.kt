@@ -98,16 +98,9 @@ object AutoUpdater {
             if (apkUrl.isNullOrBlank()) return@withContext null
 
             val buildNum = parseBuildNumber(name)
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val seenBuild = prefs.getInt(KEY_LAST_BUILD, 0)
-            val seenStamp = prefs.getString(KEY_LAST_STAMP, "") ?: ""
-            val publishedMs = parseIsoEpochMs(publishedAt)
-            val installedMs = installedApkTimeMs(context)
-
+            val installedCode = BuildConfig.VERSION_CODE
             val isNewer = when {
-                buildNum > 0 && seenBuild > 0 -> buildNum > seenBuild
-                publishedMs > 0L && installedMs > 0L -> publishedMs > installedMs + 60_000L
-                publishedAt.isNotBlank() && seenStamp.isNotBlank() -> publishedAt != seenStamp
+                buildNum > 0 -> buildNum > installedCode
                 else -> false
             }
 

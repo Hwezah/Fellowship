@@ -12,8 +12,11 @@ android {
         applicationId = "com.fellowship.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "0.4.0"
+        val ciBuild = (project.findProperty("versionCode") as String?)?.toIntOrNull()
+            ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+            ?: 20
+        versionCode = ciBuild
+        versionName = "0.4.$ciBuild"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
