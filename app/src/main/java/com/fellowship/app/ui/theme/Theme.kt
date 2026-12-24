@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
@@ -61,11 +60,32 @@ enum class ThemeMode(val label: String) {
     LIGHT("Warm Paper")
 }
 
+/** WatchHub bottom bar shapes (keeps Fellowship's exact nav icons). */
 enum class NavStyle(val label: String) {
-    PILL_COMPACT("Floating Pill"),
+    PILL_COMPACT("Pill"),
     PILL_SPLIT("Split Pill"),
-    FLAT("Flat Bar"),
-    GRADIENT("Gradient Bar")
+    FLAT("Flat")
+}
+
+/** WatchHub Tab Bar Look. */
+enum class NavGlassStyle(val label: String) {
+    FROSTED("Frosted"),
+    GLASS("Glass"),
+    GRADIENT("Gradient")
+}
+
+/** WatchHub Active Tab style (including Mono: pure white/black pill + inverted icon). */
+enum class NavActiveStyle(val label: String) {
+    FROSTED_GREY("Frosted Grey"),
+    SUBTLE("Subtle"),
+    ACCENT("Accent"),
+    MONO("Mono")
+}
+
+/** WatchHub Active Tab Icon tint. */
+enum class NavActiveIcon(val label: String) {
+    ACCENT("Accent"),
+    WHITE("White")
 }
 
 enum class BibleLangMode(val label: String) {
@@ -113,6 +133,7 @@ fun readsDark(color: Color): Boolean {
 
 data class InkPalette(
     val isDark: Boolean,
+    val isAmoled: Boolean,
     val bg: Color,
     val surface: Color,
     val surface2: Color,
@@ -127,8 +148,8 @@ data class InkPalette(
     val plain: Boolean = false
 ) {
     val onAccent: Color get() = if (readsDark(accent)) Color(0xFF141414) else Color.White
-    val monoSelectedBg: Color get() = if (isDark) Color(0xFFECECEC) else Color(0xFF141414)
-    val monoSelectedFg: Color get() = if (isDark) Color(0xFF141414) else Color.White
+    val monoSelectedBg: Color get() = if (isDark) Color.White else Color.Black
+    val monoSelectedFg: Color get() = if (isDark) Color.Black else Color.White
 }
 
 var Ink by mutableStateOf(buildInk(ThemeMode.AMOLED, Color(0xFF781317), plain = false))
@@ -136,6 +157,7 @@ var Ink by mutableStateOf(buildInk(ThemeMode.AMOLED, Color(0xFF781317), plain = 
 fun buildInk(mode: ThemeMode, accent: Color, plain: Boolean): InkPalette = when (mode) {
     ThemeMode.DARK -> InkPalette(
         isDark = true,
+        isAmoled = false,
         bg = Color(0xFF0A0A0A),
         surface = Color(0xFF181818),
         surface2 = Color(0xFF262626),
@@ -143,14 +165,15 @@ fun buildInk(mode: ThemeMode, accent: Color, plain: Boolean): InkPalette = when 
         text = Color.White,
         muted = Color(0xFFB3B3B3),
         faint = Color(0xFF7A7A7A),
-        download = Color(0xFF1E9E52),
+        download = Color(0xFF00F07A),
         warn = Color(0xFFFFB340),
-        danger = Color(0xFF781317),
+        danger = Color(0xFFFF4B6E),
         accent = accent,
         plain = plain
     )
     ThemeMode.AMOLED -> InkPalette(
         isDark = true,
+        isAmoled = true,
         bg = Color(0xFF000000),
         surface = Color(0xFF080808),
         surface2 = Color(0xFF121212),
@@ -158,14 +181,15 @@ fun buildInk(mode: ThemeMode, accent: Color, plain: Boolean): InkPalette = when 
         text = Color.White,
         muted = Color(0xFFCCCCCC),
         faint = Color(0xFF888888),
-        download = Color(0xFF1E9E52),
+        download = Color(0xFF00F07A),
         warn = Color(0xFFFFB340),
-        danger = Color(0xFF781317),
+        danger = Color(0xFFFF4B6E),
         accent = accent,
         plain = plain
     )
     ThemeMode.LIGHT -> InkPalette(
         isDark = false,
+        isAmoled = false,
         bg = Color(0xFFEAE5DF),
         surface = Color(0xFFFFFFFF),
         surface2 = Color(0xFFE0D9D2),
@@ -182,8 +206,8 @@ fun buildInk(mode: ThemeMode, accent: Color, plain: Boolean): InkPalette = when 
 }
 
 object Type {
-    val hero: TextStyle get() = TextStyle(fontFamily = Sans, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp, lineHeight = 44.sp, letterSpacing = (-1).sp, color = Ink.text)
-    val display: TextStyle get() = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp, color = Ink.text)
+    val hero: TextStyle get() = TextStyle(fontFamily = Sans, fontWeight = FontWeight.ExtraBold, fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-0.8).sp, color = Ink.text)
+    val display: TextStyle get() = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.5).sp, color = Ink.text)
     val title: TextStyle get() = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp, color = Ink.text)
     val body: TextStyle get() = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp, color = Ink.muted)
     val label: TextStyle get() = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp, color = Ink.text)
@@ -196,7 +220,11 @@ data class AppSettings(
     val accentName: String = "Red",
     val bgGradient: String = "None",
     val filmGrain: Boolean = true,
-    val navStyle: NavStyle = NavStyle.PILL_COMPACT,
+    val navStyle: NavStyle = NavStyle.PILL_SPLIT,
+    val navGlassStyle: NavGlassStyle = NavGlassStyle.FROSTED,
+    val navActiveStyle: NavActiveStyle = NavActiveStyle.FROSTED_GREY,
+    val navActiveIcon: NavActiveIcon = NavActiveIcon.ACCENT,
+    val largeMessageCards: Boolean = true,
     val joinedCards: Boolean = true,
     val wifiOnlyDownloads: Boolean = true,
     val showFeaturedOnHome: Boolean = true,
@@ -216,7 +244,11 @@ object SettingsStore {
             accentName = p.getString("accentName", "Red") ?: "Red",
             bgGradient = p.getString("bgGradient", "None") ?: "None",
             filmGrain = p.getBoolean("filmGrain", true),
-            navStyle = runCatching { NavStyle.valueOf(p.getString("navStyle", NavStyle.PILL_COMPACT.name)!!) }.getOrDefault(NavStyle.PILL_COMPACT),
+            navStyle = runCatching { NavStyle.valueOf(p.getString("navStyle", NavStyle.PILL_SPLIT.name)!!) }.getOrDefault(NavStyle.PILL_SPLIT),
+            navGlassStyle = runCatching { NavGlassStyle.valueOf(p.getString("navGlassStyle", NavGlassStyle.FROSTED.name)!!) }.getOrDefault(NavGlassStyle.FROSTED),
+            navActiveStyle = runCatching { NavActiveStyle.valueOf(p.getString("navActiveStyle", NavActiveStyle.FROSTED_GREY.name)!!) }.getOrDefault(NavActiveStyle.FROSTED_GREY),
+            navActiveIcon = runCatching { NavActiveIcon.valueOf(p.getString("navActiveIcon", NavActiveIcon.ACCENT.name)!!) }.getOrDefault(NavActiveIcon.ACCENT),
+            largeMessageCards = p.getBoolean("largeMessageCards", true),
             joinedCards = p.getBoolean("joinedCards", true),
             wifiOnlyDownloads = p.getBoolean("wifiOnlyDownloads", true),
             showFeaturedOnHome = p.getBoolean("showFeaturedOnHome", true),
@@ -234,6 +266,10 @@ object SettingsStore {
             .putString("bgGradient", s.bgGradient)
             .putBoolean("filmGrain", s.filmGrain)
             .putString("navStyle", s.navStyle.name)
+            .putString("navGlassStyle", s.navGlassStyle.name)
+            .putString("navActiveStyle", s.navActiveStyle.name)
+            .putString("navActiveIcon", s.navActiveIcon.name)
+            .putBoolean("largeMessageCards", s.largeMessageCards)
             .putBoolean("joinedCards", s.joinedCards)
             .putBoolean("wifiOnlyDownloads", s.wifiOnlyDownloads)
             .putBoolean("showFeaturedOnHome", s.showFeaturedOnHome)

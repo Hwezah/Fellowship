@@ -180,6 +180,7 @@ private fun FellowshipApp(
             override fun onReceive(ctx: Context?, intent: Intent?) {
                 val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
                 if (id == pendingUpdateDownloadId) {
+                    updateInfo?.let { AutoUpdater.markUpdatePrompted(context, it) }
                     AutoUpdater.launchInstallerIfPresent(context)
                 }
             }
@@ -193,11 +194,27 @@ private fun FellowshipApp(
         onDispose { context.unregisterReceiver(receiver) }
     }
 
-    val pickVideoLauncher = rememberLauncherForActivityResult(
+    val pickMediaLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            Toast.makeText(context, "Selected media for upload", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val pickPhotoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
-            Toast.makeText(context, "Selected video for upload", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Selected photo for upload", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val pickDocLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            Toast.makeText(context, "Selected document for upload", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -238,7 +255,7 @@ private fun FellowshipApp(
         bottomBar = {
             if (OpenSheets.count == 0) {
                 FellowshipBottomNav(
-                    navStyle = settings.navStyle,
+                    settings = settings,
                     selectedTab = selectedTab,
                     isSettingsOpen = isSettingsOpen,
                     onSelectTab = {
@@ -281,6 +298,8 @@ private fun FellowshipApp(
                             showFeatured = settings.showFeaturedOnHome,
                             isSettingsOpen = isSettingsOpen,
                             onOpenSettings = { isSettingsOpen = true },
+                            isLatestDownloaded = downloadedIds.contains(messages.first().id),
+                            onDownloadLatest = { item -> actionMessage = item },
                             onOpenMessage = {
                                 activeMessage = it
                                 selectedTab = NavTab.MESSAGES
@@ -295,6 +314,7 @@ private fun FellowshipApp(
                             activeMessage = activeMessage,
                             downloadedIds = downloadedIds,
                             joinedCards = settings.joinedCards,
+                            largeCards = settings.largeMessageCards,
                             onSelectMessage = { activeMessage = it },
                             onPlayMessage = {
                                 Toast.makeText(context, "Demo preview: \"${it.title}\"", Toast.LENGTH_SHORT).show()
@@ -369,8 +389,7 @@ private fun FellowshipApp(
         UploadSheet(
             youtubeAccountEmail = youtubeAccount,
             onDismiss = { showUploadSheet = false },
-            onPickLocalVideo = { pickVideoLauncher.launch("video/*") },
-            onRecordWithCamera = {
+            onRecordVideo = {
                 val granted = ContextCompat.checkSelfPermission(
                     context,
                     Manifest.permission.CAMERA
@@ -378,10 +397,13 @@ private fun FellowshipApp(
                 if (granted) startCameraCapture()
                 else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
             },
+            onPickVideoOrAudio = { pickMediaLauncher.launch(arrayOf("video/*", "audio/*")) },
+            onPickPhoto = { pickPhotoLauncher.launch("image/*") },
+            onPickDocument = { pickDocLauncher.launch(arrayOf("application/pdf", "text/*", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "*/*")) },
             onConnectYouTubeAccount = { acct ->
                 youtubeAccount = acct
                 prefs.edit().putString("youtube_account", acct).apply()
-                Toast.makeText(context, "Connected YouTube: $acct", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Saved YouTube source: $acct", Toast.LENGTH_SHORT).show()
             }
         )
     }

@@ -3,20 +3,29 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- Subtle outer stacked pages (back layer) for monochrome depth matching reference icon -->
     <path
-        android:pathData="M6,3h11a2,2 0,0 1,2 2v14a2,2 0,0 1,-2 2H6a2,2 0,0 1,-2 -2V5a2,2 0,0 1,2 -2z"
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="1.9"
-        android:strokeLineJoin="round" />
+        android:fillColor="#73FFFFFF"
+        android:pathData="M2.2,6.6C3.6,6.1 5.0,6.0 6.5,6.3V19.1C5.0,18.8 3.6,18.9 2.2,19.4Z" />
     <path
-        android:pathData="M12,7.2v6.6M9.4,9.8h5.2"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="1.9"
-        android:strokeLineCap="round" />
+        android:fillColor="#73FFFFFF"
+        android:pathData="M21.8,6.6C20.4,6.1 19.0,6.0 17.5,6.3V19.1C19.0,18.8 20.4,18.9 21.8,19.4Z" />
+
+    <!-- Middle stacked pages -->
     <path
-        android:pathData="M6.5,17.2H18.5"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="1.7"
-        android:strokeLineCap="round" />
+        android:fillColor="#B3FFFFFF"
+        android:pathData="M3.4,5.7C5.4,5.1 7.6,5.2 9.6,5.8V19.4C7.6,18.8 5.4,18.7 3.4,19.3Z" />
+    <path
+        android:fillColor="#B3FFFFFF"
+        android:pathData="M20.6,5.7C18.6,5.1 16.4,5.2 14.4,5.8V19.4C16.4,18.8 18.6,18.7 20.6,19.3Z" />
+
+    <!-- Front left page with center negative-space cross notch -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.6,4.8C7.0,4.2 9.3,4.6 11.0,5.8V8.8H8.3V10.9H11.0V19.8C9.1,18.7 6.9,18.3 4.6,18.9Z" />
+
+    <!-- Front right page with center negative-space cross notch -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M19.4,4.8C17.0,4.2 14.7,4.6 13.0,5.8V8.8H15.7V10.9H13.0V19.8C14.9,18.7 17.1,18.3 19.4,18.9Z" />
 </vector>

@@ -1,8 +1,8 @@
 package com.fellowship.app.ui.screens
 
+import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -18,20 +18,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.R as L
 import com.fellowship.app.R
-import com.fellowship.app.ui.components.ColoredStripesButton
-import com.fellowship.app.ui.components.Lc
-import com.fellowship.app.ui.components.SearchPill
-import com.fellowship.app.ui.components.Tap
-import com.fellowship.app.ui.components.BareInput
+import com.fellowship.app.downloads.DownloadHelper
+import com.fellowship.app.ui.components.BarChoices
 import com.fellowship.app.ui.components.BottomSheet
+import com.fellowship.app.ui.components.Field
+import com.fellowship.app.ui.components.Lc
 import com.fellowship.app.ui.components.Option
-import com.fellowship.app.ui.components.SheetAction
+import com.fellowship.app.ui.components.SearchPill
 import com.fellowship.app.ui.components.Sheet
+import com.fellowship.app.ui.components.Tap
 import com.fellowship.app.ui.components.Toggle
 import com.fellowship.app.ui.theme.*
 
@@ -42,7 +43,6 @@ private enum class SettingsPanel(val title: String) {
     HOME("Home screen"),
     PLAYBACK("Playback"),
     DOWNLOADS("Downloads"),
-    YOUTUBE("YouTube"),
     BIBLE("Bible")
 }
 
@@ -60,6 +60,7 @@ fun SettingsScreen(
     onUpdateSettings: (AppSettings) -> Unit,
     onClose: () -> Unit
 ) {
+    val context = LocalContext.current
     var activePanel by remember { mutableStateOf(SettingsPanel.ROOT) }
     var search by remember { mutableStateOf("") }
     var signedInEmail by remember { mutableStateOf<String?>(null) }
@@ -76,21 +77,17 @@ fun SettingsScreen(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (activePanel != SettingsPanel.ROOT) {
-                    Tap(onClick = { activePanel = SettingsPanel.ROOT }, modifier = Modifier.size(38.dp), shape = CircleShape) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 24.dp)
-                        }
+            if (activePanel != SettingsPanel.ROOT) {
+                Tap(onClick = { activePanel = SettingsPanel.ROOT }, modifier = Modifier.size(38.dp), shape = CircleShape) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 24.dp)
                     }
-                    Spacer(Modifier.width(6.dp))
                 }
-                Text(text = activePanel.title, style = Type.hero.copy(fontSize = 34.sp))
+                Spacer(Modifier.width(6.dp))
             }
-            // Settings toggle lives in the bottom-right circular nav button
+            Text(text = activePanel.title, style = Type.hero.copy(fontSize = 34.sp))
         }
 
         Spacer(Modifier.height(16.dp))
@@ -104,17 +101,20 @@ fun SettingsScreen(
             Spacer(Modifier.height(20.dp))
 
             val group1 = listOf(
-                SettingsEntryItem(L.drawable.lucide_ic_user, "Account", if (signedInEmail == null) "Sign in or create a Fellowship account" else "Signed in: $signedInEmail", SettingsPanel.ACCOUNT),
-                SettingsEntryItem(L.drawable.lucide_ic_users, "Switch profile", "Change to a different household member", SettingsPanel.ROOT)
+                SettingsEntryItem(
+                    L.drawable.lucide_ic_user,
+                    "Account",
+                    if (signedInEmail == null) "Sign in or create a Fellowship account" else "Signed in: $signedInEmail",
+                    SettingsPanel.ACCOUNT
+                )
             )
             val group2 = listOf(
-                SettingsEntryItem(L.drawable.lucide_ic_house, "Home screen", "Built-in rows and featured devotional cards", SettingsPanel.HOME),
-                SettingsEntryItem(L.drawable.lucide_ic_palette, "Appearance", "Theme, accent color, navigation and grain", SettingsPanel.APPEARANCE)
+                SettingsEntryItem(L.drawable.lucide_ic_house, "Home screen", "Built-in sections and featured devotional card", SettingsPanel.HOME),
+                SettingsEntryItem(L.drawable.lucide_ic_palette, "Appearance", "Theme, accent, nav bar, glass & active tab style", SettingsPanel.APPEARANCE)
             )
             val group3 = listOf(
-                SettingsEntryItem(R.drawable.ic_play_thin, "Playback", "Video resolution, captions and defaults", SettingsPanel.PLAYBACK),
-                SettingsEntryItem(R.drawable.ic_download_tray, "Downloads", "Network, queue order and offline storage", SettingsPanel.DOWNLOADS),
-                SettingsEntryItem(L.drawable.lucide_ic_video, "YouTube", if (youtubeAccount.isNullOrBlank()) "Sign-in and mini player" else "Connected: $youtubeAccount", SettingsPanel.YOUTUBE),
+                SettingsEntryItem(L.drawable.lucide_ic_play, "Playback", "Streaming resolution and defaults", SettingsPanel.PLAYBACK),
+                SettingsEntryItem(R.drawable.ic_download_tray, "Downloads", "Quality, Wi-Fi rule and saved notes", SettingsPanel.DOWNLOADS),
                 SettingsEntryItem(R.drawable.ic_bible_flat, "Bible", "Default language (English & Luganda)", SettingsPanel.BIBLE)
             )
 
@@ -122,17 +122,17 @@ fun SettingsScreen(
             fun filterGroup(items: List<SettingsEntryItem>) =
                 if (q.isEmpty()) items else items.filter { it.title.lowercase().contains(q) || it.subtitle.lowercase().contains(q) }
 
-            EntryGroupCard(filterGroup(group1)) { item -> activePanel = item.panel }
+            EntryGroupCard(filterGroup(group1)) { activePanel = it.panel }
             Spacer(Modifier.height(14.dp))
-            EntryGroupCard(filterGroup(group2)) { item -> activePanel = item.panel }
+            EntryGroupCard(filterGroup(group2)) { activePanel = it.panel }
             Spacer(Modifier.height(14.dp))
-            EntryGroupCard(filterGroup(group3)) { item -> activePanel = item.panel }
+            EntryGroupCard(filterGroup(group3)) { activePanel = it.panel }
         } else {
             when (activePanel) {
                 SettingsPanel.ACCOUNT -> {
                     Section(
                         title = "Fellowship Account",
-                        hint = if (signedInEmail == null) "Mock auth preview — sign in to sync messages, notes, and saved Bible verses later." else "Signed in as $signedInEmail"
+                        hint = if (signedInEmail == null) "Sign in to sync messages, notes, and saved Bible verses." else "Signed in as $signedInEmail"
                     ) {
                         Box(
                             modifier = Modifier
@@ -150,12 +150,18 @@ fun SettingsScreen(
                             )
                         }
                     }
+                    if (!youtubeAccount.isNullOrBlank()) {
+                        Section(
+                            title = "Upload account",
+                            hint = "Connected via Upload sheet: $youtubeAccount"
+                        ) {}
+                    }
                 }
                 SettingsPanel.APPEARANCE -> AppearancePanel(settings, onUpdateSettings)
                 SettingsPanel.HOME -> {
                     ToggleSection(
                         title = "Featured this month card",
-                        hint = "Show the white devotional & resources card below Latest Message",
+                        hint = "Show the featured devotional & resources card below Latest Message",
                         checked = settings.showFeaturedOnHome
                     ) { onUpdateSettings(settings.copy(showFeaturedOnHome = it)) }
                 }
@@ -167,19 +173,14 @@ fun SettingsScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(50))
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(Ink.surface2)
                                 .clickable { showStreamRes = true }
-                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .padding(horizontal = 16.dp, vertical = 11.dp)
                         ) {
                             Text("Choose quality", style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold))
                         }
                     }
-                    ToggleSection(
-                        title = "Mini player",
-                        hint = "Keep YouTube messages playing in a compact bar when browsing",
-                        checked = settings.miniPlayerEnabled
-                    ) { onUpdateSettings(settings.copy(miniPlayerEnabled = it)) }
                     if (showStreamRes) {
                         Sheet(
                             title = "Streaming resolution",
@@ -195,24 +196,47 @@ fun SettingsScreen(
                 SettingsPanel.DOWNLOADS -> {
                     var showDlRes by remember { mutableStateOf(false) }
                     Section(
-                        title = "Download resolution",
+                        title = "Preferred download resolution",
                         hint = "Current: ${settings.downloadResolution}"
                     ) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(50))
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(Ink.surface2)
                                 .clickable { showDlRes = true }
-                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .padding(horizontal = 16.dp, vertical = 11.dp)
                         ) {
                             Text("Choose quality", style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold))
                         }
                     }
                     ToggleSection(
                         title = "Download on Wi-Fi only",
-                        hint = "Pause sermon downloads until connected to Wi-Fi",
+                        hint = "Pause message downloads until connected to Wi-Fi",
                         checked = settings.wifiOnlyDownloads
                     ) { onUpdateSettings(settings.copy(wifiOnlyDownloads = it)) }
+
+                    Section(
+                        title = "Clear cached notes",
+                        hint = "Removes saved text summaries from offline storage"
+                    ) {
+                        Tap(
+                            onClick = {
+                                DownloadHelper.clearNotesCache(context)
+                                Toast.makeText(context, "Cleared cached notes", Toast.LENGTH_SHORT).show()
+                            },
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Lc(icon = L.drawable.lucide_ic_trash_2, tint = Ink.danger, size = 18.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Clear!", style = Type.label.copy(color = Ink.danger, fontWeight = FontWeight.SemiBold))
+                            }
+                        }
+                    }
+
                     if (showDlRes) {
                         Sheet(
                             title = "Download resolution",
@@ -225,31 +249,17 @@ fun SettingsScreen(
                         )
                     }
                 }
-                SettingsPanel.YOUTUBE -> {
-                    Section(
-                        title = "Connected YouTube account",
-                        hint = if (youtubeAccount.isNullOrBlank()) "Not connected yet — tap the + upload button to add one." else youtubeAccount
-                    ) {}
-                }
                 SettingsPanel.BIBLE -> {
+                    val modes = BibleLangMode.entries
                     Section(
                         title = "Default Scripture language",
-                        hint = "Choose which language shows first when opening or searching the Bible"
+                        hint = "Choose which language shows first: ${settings.bibleLang.label}"
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            BibleLangMode.entries.forEach { mode ->
-                                val on = settings.bibleLang == mode
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(if (on) Ink.monoSelectedBg else Ink.surface2)
-                                        .clickable { onUpdateSettings(settings.copy(bibleLang = mode)) }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                                ) {
-                                    Text(mode.label, style = Type.meta.copy(color = if (on) Ink.monoSelectedFg else Ink.text, fontWeight = FontWeight.SemiBold))
-                                }
-                            }
-                        }
+                        BarChoices(
+                            options = modes.map { it.label },
+                            selectedIndex = modes.indexOf(settings.bibleLang).coerceAtLeast(0),
+                            onPick = { onUpdateSettings(settings.copy(bibleLang = modes[it])) }
+                        )
                     }
                 }
                 SettingsPanel.ROOT -> {}
@@ -270,25 +280,15 @@ fun SettingsScreen(
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Text("Demo Auth — real backend sign-in will plug in here later.", style = Type.meta.copy(color = Ink.faint))
                 Spacer(Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(50)).background(Ink.surface2).padding(horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BareInput(value = emailInput, onValue = { emailInput = it }, placeholder = "Email address", modifier = Modifier.weight(1f))
-                }
+                Field(value = emailInput, onValue = { emailInput = it }, placeholder = "Email address", leading = L.drawable.lucide_ic_user)
                 Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(50)).background(Ink.surface2).padding(horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BareInput(value = passwordInput, onValue = { passwordInput = it }, placeholder = "Password", modifier = Modifier.weight(1f))
-                }
+                Field(value = passwordInput, onValue = { passwordInput = it }, placeholder = "Password", leading = L.drawable.lucide_ic_lock)
                 Spacer(Modifier.height(16.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
-                        .clip(RoundedCornerShape(50))
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(Ink.accent)
                         .clickable {
                             signedInEmail = emailInput.trim().ifEmpty { "member@fellowship.church" }
@@ -331,6 +331,7 @@ private fun EntryGroupCard(
                     Spacer(Modifier.height(2.dp))
                     Text(text = item.subtitle, style = Type.meta.copy(color = Ink.faint))
                 }
+                Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.faint, size = 18.dp)
             }
             if (idx < items.lastIndex) {
                 HorizontalDivider(
@@ -348,24 +349,16 @@ private fun AppearancePanel(
     settings: AppSettings,
     onUpdateSettings: (AppSettings) -> Unit
 ) {
-    Section(title = "Theme", hint = "Switch between Dark, AMOLED black, and Warm Paper") {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ThemeMode.entries.forEach { mode ->
-                val on = settings.themeMode == mode
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (on) Ink.monoSelectedBg else Ink.surface2)
-                        .clickable { onUpdateSettings(settings.copy(themeMode = mode)) }
-                        .padding(horizontal = 14.dp, vertical = 9.dp)
-                ) {
-                    Text(mode.label, style = Type.meta.copy(color = if (on) Ink.monoSelectedFg else Ink.text, fontWeight = FontWeight.SemiBold))
-                }
-            }
-        }
+    val themes = ThemeMode.entries
+    Section(title = "Theme", hint = "Dark, AMOLED black, or Warm Paper: ${settings.themeMode.label}.") {
+        BarChoices(
+            options = themes.map { it.label },
+            selectedIndex = themes.indexOf(settings.themeMode).coerceAtLeast(0),
+            onPick = { onUpdateSettings(settings.copy(themeMode = themes[it])) }
+        )
     }
 
-    Section(title = "Accent shade", hint = "Applies to active icons, buttons, and highlights") {
+    Section(title = "Accent shade", hint = "Applies to active icons, buttons, and highlights.") {
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -377,7 +370,8 @@ private fun AppearancePanel(
                     Box(
                         modifier = Modifier
                             .size(38.dp)
-                            .border(2.dp, if (on) Ink.text else Color.Transparent, CircleShape)
+                            .clip(CircleShape)
+                            .background(if (on) Ink.text.copy(alpha = 0.16f) else Color.Transparent)
                             .padding(4.dp)
                             .background(shade.color, CircleShape),
                         contentAlignment = Alignment.Center
@@ -395,7 +389,7 @@ private fun AppearancePanel(
         }
     }
 
-    Section(title = "Ambient background", hint = "Soft gradient wash behind content pages") {
+    Section(title = "Ambient background", hint = "Soft gradient wash behind content pages.") {
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -408,7 +402,8 @@ private fun AppearancePanel(
                     Box(
                         modifier = Modifier
                             .size(38.dp)
-                            .border(2.dp, if (on) Ink.text else Color.Transparent, CircleShape)
+                            .clip(CircleShape)
+                            .background(if (on) Ink.text.copy(alpha = 0.16f) else Color.Transparent)
                             .padding(4.dp)
                             .background(Brush.linearGradient(swatch), CircleShape),
                         contentAlignment = Alignment.Center
@@ -426,35 +421,57 @@ private fun AppearancePanel(
         }
     }
 
-    Section(title = "Navigation bar", hint = "Choose how the bottom navigation looks") {
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            NavStyle.entries.forEach { style ->
-                val on = settings.navStyle == style
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (on) Ink.monoSelectedBg else Ink.surface2)
-                        .clickable { onUpdateSettings(settings.copy(navStyle = style)) }
-                        .padding(horizontal = 14.dp, vertical = 9.dp)
-                ) {
-                    Text(style.label, style = Type.meta.copy(color = if (on) Ink.monoSelectedFg else Ink.text, fontWeight = FontWeight.SemiBold))
-                }
-            }
-        }
+    val navStyles = NavStyle.entries
+    Section(title = "Navigation bar", hint = "Shape of the bottom bar: ${settings.navStyle.label}.") {
+        BarChoices(
+            options = navStyles.map { it.label },
+            selectedIndex = navStyles.indexOf(settings.navStyle).coerceAtLeast(0),
+            onPick = { onUpdateSettings(settings.copy(navStyle = navStyles[it])) }
+        )
+    }
+
+    val glassStyles = NavGlassStyle.entries
+    Section(title = "Tab Bar Look", hint = "Frosted: solid with grain. Glass: translucent. Gradient: icons over a soft fade.") {
+        BarChoices(
+            options = glassStyles.map { it.label },
+            selectedIndex = glassStyles.indexOf(settings.navGlassStyle).coerceAtLeast(0),
+            onPick = { onUpdateSettings(settings.copy(navGlassStyle = glassStyles[it])) }
+        )
+    }
+
+    val activeStyles = NavActiveStyle.entries
+    Section(title = "Active Tab", hint = "The chosen tab in the bottom bar: ${settings.navActiveStyle.label}.") {
+        BarChoices(
+            options = activeStyles.map { it.label },
+            selectedIndex = activeStyles.indexOf(settings.navActiveStyle).coerceAtLeast(0),
+            onPick = { onUpdateSettings(settings.copy(navActiveStyle = activeStyles[it])) }
+        )
+    }
+
+    val activeIcons = NavActiveIcon.entries
+    Section(title = "Active Tab Icon", hint = "The chosen tab's icon: in the button colour, or plain white.") {
+        BarChoices(
+            options = activeIcons.map { it.label },
+            selectedIndex = activeIcons.indexOf(settings.navActiveIcon).coerceAtLeast(0),
+            onPick = { onUpdateSettings(settings.copy(navActiveIcon = activeIcons[it])) }
+        )
     }
 
     ToggleSection(
+        title = "Large message cards",
+        hint = "Show full-width 16:9 YouTube-style thumbnails on Messages instead of compact rows.",
+        checked = settings.largeMessageCards
+    ) { onUpdateSettings(settings.copy(largeMessageCards = it)) }
+
+    ToggleSection(
         title = "Joined cards",
-        hint = "Merge message rows with 18.dp outer corners and subtle hairlines",
+        hint = "Merge message rows with 18.dp outer corners and subtle hairlines.",
         checked = settings.joinedCards
     ) { onUpdateSettings(settings.copy(joinedCards = it)) }
 
     ToggleSection(
         title = "Film grain texture",
-        hint = "Subtle monochrome noise across dark surfaces",
+        hint = "Subtle monochrome noise across dark surfaces.",
         checked = settings.filmGrain
     ) { onUpdateSettings(settings.copy(filmGrain = it)) }
 }

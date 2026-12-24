@@ -6,10 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,11 +14,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fellowship.app.R
 import com.fellowship.app.model.MessageItem
+import com.composables.icons.lucide.R as L
 import com.fellowship.app.ui.components.ColoredStripesButton
+import com.fellowship.app.ui.components.Lc
+import com.fellowship.app.ui.components.Tap
 import com.fellowship.app.ui.components.VideoThumbnailCard
 import com.fellowship.app.ui.theme.*
 
@@ -31,6 +30,8 @@ fun HomeScreen(
     showFeatured: Boolean,
     isSettingsOpen: Boolean,
     onOpenSettings: () -> Unit,
+    isLatestDownloaded: Boolean,
+    onDownloadLatest: (MessageItem) -> Unit,
     onOpenMessage: (MessageItem) -> Unit,
     onAuthAction: (String) -> Unit
 ) {
@@ -52,56 +53,33 @@ fun HomeScreen(
 
         Spacer(Modifier.height(18.dp))
 
-        // Borderless accent CTA card
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Ink.accent)
-                .padding(horizontal = 18.dp, vertical = 20.dp)
+        Text(text = "Latest Message", style = Type.display)
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Get the full Fellowship Experience",
-                style = Type.title.copy(color = Ink.onAccent)
-            )
-            Spacer(Modifier.height(16.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = latestMessage.title, style = Type.title)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "${latestMessage.speaker} · ${latestMessage.date}",
+                    style = Type.meta
+                )
+            }
+            Tap(
+                onClick = { onDownloadLatest(latestMessage) },
+                modifier = Modifier.size(44.dp)
             ) {
-                Button(
-                    onClick = { onAuthAction("Create an account") },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Ink.onAccent,
-                        contentColor = Ink.accent
-                    ),
-                    shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
-                ) {
-                    Text(
-                        text = "Create an account",
-                        style = Type.label.copy(color = Ink.accent, fontWeight = FontWeight.Bold)
-                    )
-                }
-                TextButton(onClick = { onAuthAction("Sign in") }) {
-                    Text(
-                        text = "Sign in",
-                        style = Type.label.copy(color = Ink.onAccent, fontWeight = FontWeight.Bold)
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Lc(
+                        icon = if (isLatestDownloaded) L.drawable.lucide_ic_check else R.drawable.ic_download_tray,
+                        tint = Ink.download,
+                        size = 24.dp
                     )
                 }
             }
         }
-
-        Spacer(Modifier.height(28.dp))
-
-        Text(text = "Latest Message", style = Type.display)
-        Spacer(Modifier.height(10.dp))
-        Text(text = latestMessage.title, style = Type.title)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = "${latestMessage.speaker} · ${latestMessage.date}",
-            style = Type.meta
-        )
 
         Spacer(Modifier.height(14.dp))
 

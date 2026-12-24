@@ -12,8 +12,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as L
-import com.fellowship.app.ui.components.BareInput
 import com.fellowship.app.ui.components.BottomSheet
+import com.fellowship.app.ui.components.Field
 import com.fellowship.app.ui.components.SheetAction
 import com.fellowship.app.ui.theme.*
 
@@ -21,8 +21,10 @@ import com.fellowship.app.ui.theme.*
 fun UploadSheet(
     youtubeAccountEmail: String?,
     onDismiss: () -> Unit,
-    onPickLocalVideo: () -> Unit,
-    onRecordWithCamera: () -> Unit,
+    onRecordVideo: () -> Unit,
+    onPickVideoOrAudio: () -> Unit,
+    onPickPhoto: () -> Unit,
+    onPickDocument: () -> Unit,
     onConnectYouTubeAccount: (String) -> Unit
 ) {
     var showYouTubeConnect by remember { mutableStateOf(false) }
@@ -30,45 +32,35 @@ fun UploadSheet(
     if (showYouTubeConnect) {
         var accountInput by remember { mutableStateOf(youtubeAccountEmail ?: "") }
         BottomSheet(
-            title = "Add YouTube Account",
+            title = "Import from YouTube",
             onDismiss = { showYouTubeConnect = false },
             rail = Ink.accent
         ) {
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Text(
-                    text = "Connect your home church YouTube account to pull or publish recorded messages.",
+                    text = "Paste a YouTube video link or connect your church channel to share recorded messages.",
                     style = Type.body
                 )
                 Spacer(Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(58.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Ink.surface2)
-                        .padding(horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BareInput(
-                        value = accountInput,
-                        onValue = { accountInput = it },
-                        placeholder = "YouTube email or @handle",
-                        modifier = Modifier.weight(1f),
-                        onSubmit = {
-                            val cleaned = accountInput.trim()
-                            if (cleaned.isNotEmpty()) {
-                                onConnectYouTubeAccount(cleaned)
-                                onDismiss()
-                            }
+                Field(
+                    value = accountInput,
+                    onValue = { accountInput = it },
+                    placeholder = "YouTube link, email, or @handle",
+                    leading = L.drawable.lucide_ic_link,
+                    onSubmit = {
+                        val cleaned = accountInput.trim()
+                        if (cleaned.isNotEmpty()) {
+                            onConnectYouTubeAccount(cleaned)
+                            onDismiss()
                         }
-                    )
-                }
+                    }
+                )
                 Spacer(Modifier.height(16.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
-                        .clip(RoundedCornerShape(50))
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(Ink.accent)
                         .clickable {
                             val cleaned = accountInput.trim()
@@ -80,7 +72,7 @@ fun UploadSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Connect account",
+                        text = "Continue",
                         style = Type.label.copy(color = Ink.onAccent, fontWeight = FontWeight.Bold)
                     )
                 }
@@ -89,33 +81,51 @@ fun UploadSheet(
         }
     } else {
         BottomSheet(
-            title = "Upload Message",
+            title = "Share to Fellowship",
             onDismiss = onDismiss
         ) {
             SheetAction(
-                label = "Local storage",
-                hint = "Choose a recorded video from your phone",
-                icon = L.drawable.lucide_ic_folder,
-                onClick = {
-                    onDismiss()
-                    onPickLocalVideo()
-                }
-            )
-            SheetAction(
-                label = "Live capture with camera",
-                hint = "Record directly using your camera",
+                label = "Record video",
+                hint = "Capture a live message with your camera",
                 icon = L.drawable.lucide_ic_video,
                 onClick = {
                     onDismiss()
-                    onRecordWithCamera()
+                    onRecordVideo()
                 }
             )
             SheetAction(
-                label = "From YouTube",
-                hint = if (youtubeAccountEmail.isNullOrBlank()) "Requires connecting a YouTube account" else "Connected: $youtubeAccountEmail",
+                label = "Upload video or audio",
+                hint = "Choose a sermon recording or song from your phone",
+                icon = L.drawable.lucide_ic_film,
+                onClick = {
+                    onDismiss()
+                    onPickVideoOrAudio()
+                }
+            )
+            SheetAction(
+                label = "Import from YouTube",
+                hint = if (youtubeAccountEmail.isNullOrBlank()) "Paste a video link or connect a church channel" else "Connected: $youtubeAccountEmail",
                 icon = L.drawable.lucide_ic_upload,
                 tint = Ink.accent,
                 onClick = { showYouTubeConnect = true }
+            )
+            SheetAction(
+                label = "Upload photo",
+                hint = "Share fellowship photos, flyers, or announcements",
+                icon = L.drawable.lucide_ic_image,
+                onClick = {
+                    onDismiss()
+                    onPickPhoto()
+                }
+            )
+            SheetAction(
+                label = "Upload document or notes",
+                hint = "Share PDFs, study guides, or sermon outlines",
+                icon = L.drawable.lucide_ic_file_text,
+                onClick = {
+                    onDismiss()
+                    onPickDocument()
+                }
             )
         }
     }

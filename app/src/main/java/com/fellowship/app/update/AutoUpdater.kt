@@ -16,6 +16,7 @@ import java.net.URL
 
 data class UpdateInfo(
     val releaseName: String,
+    val buildNumber: Int,
     val publishedAt: String,
     val downloadUrl: String,
     val isNewer: Boolean
@@ -23,19 +24,27 @@ data class UpdateInfo(
 
 /**
  * WatchHub-style auto-updater wired to GitHub pre-release tag `phone-latest`.
- * Checks when the app opens and shows the top updater bar when a newer Termux/CI build is published.
+ * Compares the GitHub Actions Build #N and re-checks on every app resume.
  */
 object AutoUpdater {
     private const val PREFS = "fellowship_updater"
-    private const val KEY_LAST_INSTALLED_STAMP = "last_installed_stamp"
+    private const val KEY_LAST_STAMP = "last_installed_stamp"
+    private const val KEY_LAST_BUILD = "last_installed_build"
+
+    private fun parseBuildNumber(name: String): Int {
+        val m = Regex("Build #(\\d+)").find(name)
+        return m?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+    }
 
     suspend fun checkForUpdate(context: Context): UpdateInfo? = withContext(Dispatchers.IO) {
         try {
             val apiUrl = "https://api.github.com/repos/${BuildConfig.GITHUB_REPO}/releases/tags/${BuildConfig.UPDATE_TAG}"
             val conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 5000
-                readTimeout = 5000
+                connectTimeout = 6000
+                readTimeout = 6000
+                useCaches = false
                 setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("Cache-Control", "no-cache")
             }
             if (conn.responseCode != 200) return@withContext null
 
@@ -56,12 +65,20 @@ object AutoUpdater {
             }
             if (apkUrl.isNullOrBlank()) return@withContext null
 
+            val buildNum = parseBuildNumber(name)
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val seenStamp = prefs.getString(KEY_LAST_INSTALLED_STAMP, "") ?: ""
-            val isNewer = publishedAt.isNotBlank() && publishedAt != seenStamp
+            val seenBuild = prefs.getInt(KEY_LAST_BUILD, 0)
+            val seenStamp = prefs.getString(KEY_LAST_STAMP, "") ?: ""
+
+            val isNewer = when {
+                buildNum > 0 && seenBuild > 0 -> buildNum > seenBuild
+                publishedAt.isNotBlank() -> publishedAt != seenStamp
+                else -> false
+            }
 
             UpdateInfo(
                 releaseName = name,
+                buildNumber = buildNum,
                 publishedAt = publishedAt,
                 downloadUrl = apkUrl,
                 isNewer = isNewer
@@ -84,14 +101,15 @@ object AutoUpdater {
             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
 
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val downloadId = dm.enqueue(request)
+        return dm.enqueue(request)
+    }
 
+    fun markUpdatePrompted(context: Context, info: UpdateInfo) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_LAST_INSTALLED_STAMP, info.publishedAt)
+            .putString(KEY_LAST_STAMP, info.publishedAt)
+            .putInt(KEY_LAST_BUILD, info.buildNumber)
             .apply()
-
-        return downloadId
     }
 
     fun launchInstallerIfPresent(context: Context) {

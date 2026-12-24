@@ -1,0 +1,445 @@
+package com.fellowship.app.ui.components
+
+import android.content.res.Configuration
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.net.Uri
+import android.view.Surface
+import android.view.TextureView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.composables.icons.lucide.R as L
+import com.fellowship.app.R
+import com.fellowship.app.model.MessageItem
+import com.fellowship.app.ui.theme.Type
+import kotlinx.coroutines.delay
+import kotlin.math.sin
+
+/**
+ * Ensures only one inline message player plays at a time:
+ * starting another automatically pauses the previously playing one.
+ */
+object InlineMessageSlot {
+    var activeId by mutableStateOf<String?>(null)
+        private set
+    private var pauseCurrent: (() -> Unit)? = null
+
+    fun claim(id: String, pause: () -> Unit) {
+        if (activeId != null && activeId != id) {
+            pauseCurrent?.invoke()
+        }
+        activeId = id
+        pauseCurrent = pause
+    }
+
+    fun release(id: String) {
+        if (activeId == id) {
+            activeId = null
+            pauseCurrent = null
+        }
+    }
+
+    fun stopAll() {
+        pauseCurrent?.invoke()
+        activeId = null
+        pauseCurrent = null
+    }
+}
+
+/** Small 3-dot gliding wave loader matching WatchHub's inline player. */
+@Composable
+fun DancingDots(color: Color = Color.White, modifier: Modifier = Modifier) {
+    val glide = rememberInfiniteTransition(label = "dots")
+    val phase by glide.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)),
+        label = "phase"
+    )
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        repeat(3) { i ->
+            val t = ((phase - i / 3f) % 1f + 1f) % 1f
+            val lift = sin((t * 2 * Math.PI).toFloat()).coerceAtLeast(0f)
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .graphicsLayer { translationY = -lift * 7.dp.toPx() }
+                    .clip(CircleShape)
+                    .background(color.copy(alpha = 0.35f + 0.65f * lift))
+            )
+        }
+    }
+}
+
+private fun parseDurationSeconds(label: String): Float {
+    val parts = label.split(":").mapNotNull { it.trim().toIntOrNull() }
+    return when (parts.size) {
+        3 -> (parts[0] * 3600 + parts[1] * 60 + parts[2]).toFloat()
+        2 -> (parts[0] * 60 + parts[1]).toFloat()
+        else -> 120f
+    }.coerceAtLeast(1f)
+}
+
+private fun formatClock(seconds: Float): String {
+    val total = seconds.toInt().coerceAtLeast(0)
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val s = total % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+}
+
+/**
+ * WatchHub YouTube-style inline message player inside the 16:9 thumbnail frame.
+ * - Uses YouTube's exact frame icons: center `lucide_ic_play` / `ic_pause_bars`,
+ *   double-tap `lucide_ic_rewind` / `lucide_ic_fast_forward`, thin red scrubber,
+ *   and top-right plain white `lucide_ic_maximize`.
+ * - Shows 3 gliding `DancingDots` while loading/buffering.
+ * - Auto-pauses any previously playing inline message via `InlineMessageSlot`.
+ * - Expands to full-screen on tapping maximize or rotating the device horizontal while playing.
+ */
+@Composable
+fun InlineMessagePlayer(
+    item: MessageItem,
+    modifier: Modifier = Modifier,
+    fullscreen: Boolean = false,
+    onExpand: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val hasRealVideo = !item.videoUrl.isNullOrBlank()
+    val fallbackDuration = remember(item.duration) { parseDurationSeconds(item.duration) }
+
+    var playing by remember(item.id) { mutableStateOf(true) }
+    var loading by remember(item.id) { mutableStateOf(true) }
+    var atSec by remember(item.id) { mutableFloatStateOf(0f) }
+    var totalSec by remember(item.id) { mutableFloatStateOf(fallbackDuration) }
+    var dragging by remember(item.id) { mutableStateOf<Float?>(null) }
+    var shownAt by remember(item.id) { mutableLongStateOf(System.currentTimeMillis()) }
+    var visible by remember(item.id) { mutableStateOf(true) }
+    var seekFlash by remember(item.id) { mutableIntStateOf(0) }
+    var mediaPlayer by remember(item.id) { mutableStateOf<MediaPlayer?>(null) }
+
+    fun pauseSelf() {
+        playing = false
+        runCatching { if (mediaPlayer?.isPlaying == true) mediaPlayer?.pause() }
+    }
+
+    fun togglePlay() {
+        val next = !playing
+        if (next) {
+            InlineMessageSlot.claim(item.id) { pauseSelf() }
+            playing = true
+            runCatching { mediaPlayer?.start() }
+        } else {
+            pauseSelf()
+        }
+        shownAt = System.currentTimeMillis()
+        visible = true
+    }
+
+    fun seekTo(sec: Float) {
+        val clamped = sec.coerceIn(0f, totalSec)
+        atSec = clamped
+        runCatching { mediaPlayer?.seekTo((clamped * 1000f).toInt()) }
+    }
+
+    val expandToFull: () -> Unit = {
+        pauseSelf()
+        InlineMessageSlot.release(item.id)
+        onExpand()
+    }
+
+    LaunchedEffect(item.id) {
+        InlineMessageSlot.claim(item.id) { pauseSelf() }
+        if (!hasRealVideo) {
+            // Brief DancingDots intro on local demo items so loading behavior matches real streams.
+            delay(850L)
+            loading = false
+        }
+    }
+
+    // Rotate horizontal while playing -> open full-screen player automatically.
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    LaunchedEffect(isLandscape) {
+        if (!fullscreen && isLandscape && playing) {
+            expandToFull()
+        }
+    }
+
+    // Progress tick (reads MediaPlayer when present, or advances demo preview timer).
+    LaunchedEffect(item.id, playing, loading, mediaPlayer) {
+        while (true) {
+            val mp = mediaPlayer
+            if (mp != null && hasRealVideo && !loading && dragging == null) {
+                runCatching {
+                    if (mp.duration > 0) totalSec = mp.duration / 1000f
+                    atSec = (mp.currentPosition / 1000f).coerceIn(0f, totalSec)
+                }
+            } else if (!hasRealVideo && playing && !loading && dragging == null) {
+                atSec = (atSec + 0.3f).coerceAtMost(totalSec)
+                if (atSec >= totalSec) pauseSelf()
+            }
+            visible = !playing || dragging != null || System.currentTimeMillis() - shownAt < 3200L
+            delay(300L)
+        }
+    }
+
+    LaunchedEffect(seekFlash) {
+        if (seekFlash != 0) {
+            delay(500L)
+            seekFlash = 0
+        }
+    }
+
+    DisposableEffect(item.id) {
+        onDispose {
+            InlineMessageSlot.release(item.id)
+            runCatching {
+                mediaPlayer?.stop()
+                mediaPlayer?.release()
+            }
+            mediaPlayer = null
+        }
+    }
+
+    val liveAt = rememberUpdatedState(dragging ?: atSec)
+    val liveLength = rememberUpdatedState(totalSec)
+
+    Box(
+        modifier = modifier
+            .background(Color.Black)
+            .pointerInput(item.id) {
+                detectTapGestures(
+                    onDoubleTap = { o ->
+                        val third = size.width / 3f
+                        when {
+                            o.x < third -> {
+                                seekTo((liveAt.value - 10f).coerceAtLeast(0f))
+                                seekFlash = -1
+                            }
+                            o.x > third * 2 -> {
+                                seekTo((liveAt.value + 10f).coerceAtMost(liveLength.value))
+                                seekFlash = 1
+                            }
+                            else -> togglePlay()
+                        }
+                        shownAt = System.currentTimeMillis()
+                        visible = true
+                    },
+                    onTap = {
+                        if (visible) togglePlay()
+                        shownAt = System.currentTimeMillis()
+                        visible = true
+                    }
+                )
+            }
+    ) {
+        Image(
+            painter = painterResource(id = item.thumbnailRes),
+            contentDescription = item.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        if (hasRealVideo) {
+            AndroidView(
+                factory = { ctx ->
+                    TextureView(ctx).apply {
+                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                            override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
+                                runCatching {
+                                    val mp = MediaPlayer().apply {
+                                        setDataSource(ctx, Uri.parse(item.videoUrl))
+                                        setSurface(Surface(st))
+                                        setOnPreparedListener { ready ->
+                                            loading = false
+                                            if (ready.duration > 0) totalSec = ready.duration / 1000f
+                                            if (playing) ready.start()
+                                        }
+                                        setOnInfoListener { _, what, _ ->
+                                            if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) loading = true
+                                            else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END) loading = false
+                                            false
+                                        }
+                                        setOnCompletionListener { pauseSelf() }
+                                        prepareAsync()
+                                    }
+                                    mediaPlayer = mp
+                                }.onFailure { loading = false }
+                            }
+                            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {}
+                            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                                runCatching {
+                                    mediaPlayer?.release()
+                                    mediaPlayer = null
+                                }
+                                return true
+                            }
+                            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        // Double-tap rewind / forward flash
+        if (seekFlash != 0) {
+            Box(
+                Modifier
+                    .align(if (seekFlash < 0) Alignment.CenterStart else Alignment.CenterEnd)
+                    .padding(horizontal = 40.dp)
+                    .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                    .padding(14.dp)
+            ) {
+                Lc(
+                    icon = if (seekFlash < 0) L.drawable.lucide_ic_rewind else L.drawable.lucide_ic_fast_forward,
+                    tint = Color.White,
+                    size = 26.dp
+                )
+            }
+        }
+
+        // Top-right expand/minimize button (exact YouTube frame icon: plain white, no circle badge)
+        Tap(
+            onClick = expandToFull,
+            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+            shape = CircleShape
+        ) {
+            Lc(
+                icon = if (fullscreen) L.drawable.lucide_ic_minimize else L.drawable.lucide_ic_maximize,
+                modifier = Modifier.padding(10.dp),
+                tint = Color.White,
+                size = 20.dp
+            )
+        }
+
+        // Center DancingDots while loading/buffering
+        if (loading) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)),
+                contentAlignment = Alignment.Center
+            ) {
+                DancingDots(color = Color.White)
+            }
+        } else {
+            AnimatedVisibility(
+                visible = visible,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    // Center translucent play / pause circle (exact YouTube frame style)
+                    Box(
+                        Modifier
+                            .align(Alignment.Center)
+                            .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+                            .padding(14.dp)
+                    ) {
+                        Lc(
+                            icon = if (playing) R.drawable.ic_pause_bars else L.drawable.lucide_ic_play,
+                            tint = Color.White,
+                            size = 28.dp
+                        )
+                    }
+
+                    // Bottom bar: timestamp · thin red scrubber · duration
+                    Row(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(Color.Black.copy(alpha = 0.45f))
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(formatClock(dragging ?: atSec), style = Type.meta.copy(color = Color.White, fontSize = 12.sp))
+                        ThinRedScrubber(
+                            value = (dragging ?: atSec).coerceIn(0f, totalSec),
+                            length = totalSec,
+                            onDrag = {
+                                dragging = it
+                                shownAt = System.currentTimeMillis()
+                            },
+                            onDone = {
+                                dragging?.let { seekTo(it) }
+                                dragging = null
+                            },
+                            modifier = Modifier.weight(1f).padding(horizontal = 12.dp)
+                        )
+                        Text(formatClock(totalSec), style = Type.meta.copy(color = Color.White, fontSize = 12.sp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThinRedScrubber(
+    value: Float,
+    length: Float,
+    onDrag: (Float) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier
+) {
+    val latest = rememberUpdatedState(length)
+    fun at(x: Float, width: Int) = (x / width.coerceAtLeast(1)).coerceIn(0f, 1f) * latest.value
+    Canvas(
+        modifier
+            .height(28.dp)
+            .pointerInput(Unit) {
+                detectTapGestures {
+                    onDrag(at(it.x, size.width))
+                    onDone()
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { onDrag(at(it.x, size.width)) },
+                    onDragEnd = { onDone() },
+                    onDragCancel = { onDone() },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        onDrag(at(change.position.x, size.width))
+                    }
+                )
+            }
+    ) {
+        val cy = size.height / 2f
+        val frac = if (length > 0f) (value / length).coerceIn(0f, 1f) else 0f
+        val x = size.width * frac
+        drawLine(Color.White.copy(alpha = 0.35f), Offset(0f, cy), Offset(size.width, cy), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(Color(0xFFE50914), Offset(0f, cy), Offset(x, cy), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(Color.White, Offset(x, cy - 6.dp.toPx()), Offset(x, cy + 6.dp.toPx()), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+    }
+}

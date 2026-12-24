@@ -9,9 +9,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -30,14 +30,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -96,9 +94,7 @@ fun Tap(
 }
 
 /**
- * WatchHub-inspired 3 colored stripes button (coral, amber, emerald) top-right.
- * Horizontal compact bars when closed (Home), smoothly rotating & spreading outward
- * into 3 spaced vertical stripes when opened (Settings).
+ * Animated 3 colored stripes button (coral, amber, emerald) for Settings — kept as Fellowship's signature nav icon.
  */
 @Composable
 fun ColoredStripesButton(
@@ -170,7 +166,7 @@ fun BareInput(
                     Box(
                         Modifier
                             .width(2.dp)
-                            .height(24.dp)
+                            .height(20.dp)
                             .graphicsLayer { alpha = cursorAlpha }
                             .background(Ink.download)
                     )
@@ -178,7 +174,7 @@ fun BareInput(
                 Text(
                     text = placeholder,
                     modifier = Modifier.padding(start = if (focused) 2.dp else 6.dp),
-                    style = Type.label.copy(color = Ink.faint, fontSize = 16.sp),
+                    style = Type.label.copy(color = Ink.faint, fontSize = 15.sp),
                     maxLines = 1
                 )
             }
@@ -189,8 +185,8 @@ fun BareInput(
             singleLine = true,
             textStyle = Type.label.copy(
                 color = Ink.text,
-                fontSize = 16.sp,
-                lineHeight = 28.sp,
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
             ),
             cursorBrush = SolidColor(Ink.download),
@@ -203,6 +199,56 @@ fun BareInput(
     }
 }
 
+/**
+ * WatchHub standard 48.dp borderless input field (used for URLs, account forms, and text entry).
+ */
+@Composable
+fun Field(
+    value: String,
+    onValue: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    @DrawableRes leading: Int? = null,
+    height: Dp = 48.dp,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    imeAction: ImeAction = ImeAction.Done,
+    onSubmit: () -> Unit = {}
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Ink.text.copy(alpha = if (Ink.isDark) 0.08f else 0.06f))
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (leading != null) {
+            Lc(icon = leading, tint = Ink.faint, size = 18.dp)
+            Spacer(Modifier.width(10.dp))
+        }
+        BareInput(
+            value = value,
+            onValue = onValue,
+            placeholder = placeholder,
+            modifier = Modifier.weight(1f),
+            keyboardType = keyboardType,
+            imeAction = imeAction,
+            onSubmit = onSubmit
+        )
+        if (value.isNotEmpty()) {
+            Tap(onClick = { onValue("") }, shape = CircleShape, modifier = Modifier.size(28.dp)) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Lc(icon = L.drawable.lucide_ic_x, tint = Ink.muted, size = 16.dp)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * WatchHub standard 48.dp borderless search pill.
+ */
 @Composable
 fun SearchPill(
     value: String,
@@ -214,14 +260,14 @@ fun SearchPill(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .height(48.dp)
             .clip(RoundedCornerShape(50))
-            .background(Ink.surface)
-            .padding(horizontal = 18.dp),
+            .background(Ink.text.copy(alpha = if (Ink.isDark) 0.08f else 0.06f))
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Lc(icon = R.drawable.ic_search_thin, tint = Ink.faint, size = 24.dp)
-        Spacer(Modifier.width(12.dp))
+        Lc(icon = R.drawable.ic_search_thin, tint = Ink.faint, size = 20.dp)
+        Spacer(Modifier.width(10.dp))
         BareInput(
             value = value,
             onValue = onValue,
@@ -230,12 +276,98 @@ fun SearchPill(
             onSubmit = onSubmit
         )
         if (value.isNotEmpty()) {
-            Tap(onClick = { onValue("") }, shape = CircleShape, modifier = Modifier.size(32.dp)) {
+            Tap(onClick = { onValue("") }, shape = CircleShape, modifier = Modifier.size(28.dp)) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Lc(icon = L.drawable.lucide_ic_x, tint = Ink.muted, size = 18.dp)
+                    Lc(icon = L.drawable.lucide_ic_x, tint = Ink.muted, size = 16.dp)
                 }
             }
         }
+    }
+}
+
+/**
+ * WatchHub's signature pipe-separated Settings choice row (• Selected | Unselected).
+ */
+@Composable
+fun BarChoices(
+    options: List<String>,
+    selectedIndex: Int,
+    onPick: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        options.forEachIndexed { idx, label ->
+            val on = idx == selectedIndex
+            Tap(
+                onClick = { onPick(idx) },
+                shape = RoundedCornerShape(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (on) {
+                        Box(
+                            Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(Ink.text)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = label,
+                        style = Type.meta.copy(
+                            color = if (on) Ink.text else Ink.muted,
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 13.5.sp
+                        ),
+                        maxLines = 1
+                    )
+                }
+            }
+            if (idx < options.lastIndex) {
+                val pipeColor = if (idx % 2 == 0) Ink.accent else Ink.download
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(14.dp)
+                        .background(pipeColor.copy(alpha = 0.72f))
+                )
+            }
+        }
+    }
+}
+
+/**
+ * WatchHub's crisp 28.dp green circular download progress ring (no outer halo).
+ */
+@Composable
+fun ProgressRing(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    size: Dp = 28.dp,
+    strokeWidth: Dp = 3.dp,
+    color: Color = Ink.download
+) {
+    val pct = progress.coerceIn(0f, 1f)
+    Canvas(modifier.size(size)) {
+        val stroke = strokeWidth.toPx()
+        drawCircle(
+            color = Color.White.copy(alpha = if (Ink.isDark) 0.14f else 0.22f),
+            style = Stroke(width = stroke)
+        )
+        drawArc(
+            color = color,
+            startAngle = -90f,
+            sweepAngle = 360f * pct,
+            useCenter = false,
+            style = Stroke(width = stroke, cap = StrokeCap.Round)
+        )
     }
 }
 
@@ -248,7 +380,7 @@ fun Toggle(
         targetValue = when {
             checked -> Ink.accent
             Ink.isDark -> Ink.surface2
-            else -> Color(0xFF000000) // Light-mode off switch: solid #000000 track
+            else -> Color(0xFF000000)
         },
         animationSpec = Motion.effects(),
         label = "toggleTrack"
@@ -325,7 +457,8 @@ fun VideoThumbnailCard(
     modifier: Modifier = Modifier,
     duration: String? = null,
     playButtonSize: Dp = 56.dp,
-    cornerRadius: Dp = 12.dp,
+    cornerRadius: Dp = 10.dp,
+    progress: Float = 0f,
     onClick: () -> Unit
 ) {
     Box(
@@ -346,16 +479,16 @@ fun VideoThumbnailCard(
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.16f))
         )
+        // Borderless WatchHub-style play button (no white outline ring).
         Box(
             modifier = Modifier
                 .size(playButtonSize)
                 .align(Alignment.Center)
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.42f))
-                .border(width = 1.5.dp, color = Color.White, shape = CircleShape),
+                .background(Color.Black.copy(alpha = 0.45f)),
             contentAlignment = Alignment.Center
         ) {
-            Lc(icon = R.drawable.ic_play_thin, tint = Color.White, size = playButtonSize * 0.48f)
+            Lc(icon = L.drawable.lucide_ic_play, tint = Color.White, size = playButtonSize * 0.48f)
         }
         if (!duration.isNullOrBlank()) {
             Box(
@@ -372,65 +505,92 @@ fun VideoThumbnailCard(
                 )
             }
         }
+        // WatchHub Batch 17 raised 98%-width rounded watch progress bar inside the thumbnail.
+        if (progress > 0.02f && progress < 0.98f) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = if (cornerRadius >= 10.dp) 7.dp else 4.dp)
+                    .fillMaxWidth(0.98f)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.30f))
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(progress.coerceIn(0f, 1f))
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(50))
+                        .background(Ink.accent)
+                )
+            }
+        }
     }
 }
 
 internal val NAV_DARK = Color(0xFF0E0E0E)
 
-private fun Modifier.evenShadow(cornerDp: Float?, dark: Boolean): Modifier = this.drawBehind {
-    val baseRadius = if (cornerDp == null) size.height / 2f else cornerDp.dp.toPx()
-    val layers = if (dark) listOf(10f to 0.05f, 7f to 0.06f, 4f to 0.08f, 2f to 0.10f)
-    else (12 downTo 1).map { i ->
-        val spread = 22f * (i / 12f)
-        val t = 1f - (i - 1) / 12f
-        spread to (0.002f + 0.0055f * t * t)
-    }
-    for ((spreadDp, alpha) in layers) {
-        val sp = spreadDp.dp.toPx()
-        drawRoundRect(
-            color = Color.Black.copy(alpha = alpha),
-            topLeft = Offset(-sp, -sp),
-            size = Size(size.width + sp * 2f, size.height + sp * 2f),
-            cornerRadius = CornerRadius(baseRadius + sp, baseRadius + sp)
-        )
-    }
-}
-
+/**
+ * Fellowship bottom nav rebuilt with WatchHub's exact visual system:
+ * - No drop-shadow halo or outline borders
+ * - Frosted / Glass / Gradient surface
+ * - Frosted Grey / Subtle / Accent / Mono active pill
+ * - Accent / White active icon tint
+ * - Keeps Fellowship's exact nav icons (`lucide_ic_house`, `lucide_ic_library`, `lucide_ic_plus`, `ic_bible_flat`, `ColoredStripesButton`).
+ */
 @Composable
 fun FellowshipBottomNav(
-    navStyle: NavStyle,
+    settings: AppSettings,
     selectedTab: NavTab,
     isSettingsOpen: Boolean,
     onSelectTab: (NavTab) -> Unit,
     onOpenUpload: () -> Unit,
     onToggleSettings: () -> Unit
 ) {
-    val face = if (Ink.isDark) Color(0xFF171717) else Ink.surface2
-    val activeFill = if (Ink.isDark) NAV_DARK else Ink.surface
+    val activeStyle = settings.navActiveStyle
+    val glassStyle = settings.navGlassStyle
+    val isGlass = glassStyle == NavGlassStyle.GLASS
+    val isGradient = glassStyle == NavGlassStyle.GRADIENT
+
+    val baseFace = when {
+        activeStyle == NavActiveStyle.FROSTED_GREY && Ink.isAmoled -> Color(0xFF0F0F0F)
+        activeStyle == NavActiveStyle.FROSTED_GREY && Ink.isDark -> Color(0xFF171717)
+        Ink.isAmoled -> Color(0xFF0A0A0A)
+        Ink.isDark -> NAV_DARK
+        else -> Ink.surface2
+    }
+    val barFace = when {
+        isGlass -> baseFace.copy(alpha = if (Ink.isDark) 0.56f else 0.44f)
+        else -> baseFace
+    }
+
+    val activeFill = when (activeStyle) {
+        NavActiveStyle.MONO -> if (Ink.isDark) Color.White else Color.Black
+        NavActiveStyle.ACCENT -> if (isGlass) Ink.accent.copy(alpha = 0.78f) else Ink.accent
+        NavActiveStyle.SUBTLE -> if (Ink.isDark) Color.White.copy(alpha = 0.055f) else Color.Black.copy(alpha = 0.045f)
+        NavActiveStyle.FROSTED_GREY -> when {
+            isGlass -> if (Ink.isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.10f)
+            Ink.isAmoled -> Color(0xFF242424)
+            Ink.isDark -> Color(0xFF2C2C2C)
+            else -> Ink.surface
+        }
+    }
+
+    val activeTint = when {
+        activeStyle == NavActiveStyle.ACCENT -> Ink.onAccent
+        activeStyle == NavActiveStyle.MONO -> if (Ink.isDark) Color.Black else Color.White
+        settings.navActiveIcon == NavActiveIcon.ACCENT -> Ink.accent
+        else -> Ink.text
+    }
+
+    val applyGrain = activeStyle == NavActiveStyle.FROSTED_GREY && !isGlass && !isGradient
+
     val activeHome = !isSettingsOpen && selectedTab == NavTab.HOME
     val activeLib = !isSettingsOpen && (selectedTab == NavTab.LIBRARY || selectedTab == NavTab.MESSAGES)
     val activeBible = !isSettingsOpen && selectedTab == NavTab.BIBLE
-    val activeSearch = !isSettingsOpen && selectedTab == NavTab.SEARCH
 
-    when (navStyle) {
-        NavStyle.FLAT -> {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Ink.bg)
-                    .navigationBarsPadding()
-                    .height(60.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                NavIconSlot(activeHome, L.drawable.lucide_ic_house, Color.Transparent, big = true) { onSelectTab(NavTab.HOME) }
-                NavIconSlot(activeLib, L.drawable.lucide_ic_library, Color.Transparent, big = true) { onSelectTab(NavTab.LIBRARY) }
-                NavPlusButton(onOpenUpload, size = 44.dp)
-                NavIconSlot(activeBible, R.drawable.ic_bible_flat, Color.Transparent, big = true) { onSelectTab(NavTab.BIBLE) }
-                ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
-            }
-        }
-        NavStyle.GRADIENT -> {
+    when {
+        isGradient -> {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -443,46 +603,87 @@ fun FellowshipBottomNav(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NavIconSlot(activeHome, L.drawable.lucide_ic_house, Color.Transparent, big = true) { onSelectTab(NavTab.HOME) }
-                    NavIconSlot(activeLib, L.drawable.lucide_ic_library, Color.Transparent, big = true) { onSelectTab(NavTab.LIBRARY) }
+                    NavIconSlot(activeHome, L.drawable.lucide_ic_house, Color.Transparent, activeTint, false, big = true) { onSelectTab(NavTab.HOME) }
+                    NavIconSlot(activeLib, L.drawable.lucide_ic_library, Color.Transparent, activeTint, false, big = true) { onSelectTab(NavTab.LIBRARY) }
                     NavPlusButton(onOpenUpload, size = 44.dp)
-                    NavIconSlot(activeBible, R.drawable.ic_bible_flat, Color.Transparent, big = true) { onSelectTab(NavTab.BIBLE) }
+                    NavIconSlot(activeBible, R.drawable.ic_bible_flat, Color.Transparent, activeTint, false, big = true) { onSelectTab(NavTab.BIBLE) }
                     ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
                 }
             }
         }
-        NavStyle.PILL_COMPACT, NavStyle.PILL_SPLIT -> {
-            // Exact WatchHub Split Pill: [Home | Library | + | Bible]  (Search)
+        settings.navStyle == NavStyle.FLAT -> {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(barFace)
+                    .then(if (!isGlass) Modifier.grain() else Modifier)
+                    .navigationBarsPadding()
+                    .height(60.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NavIconSlot(activeHome, L.drawable.lucide_ic_house, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.HOME) }
+                NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.LIBRARY) }
+                NavPlusButton(onOpenUpload, size = 44.dp)
+                NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.BIBLE) }
+                ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
+            }
+        }
+        settings.navStyle == NavStyle.PILL_COMPACT -> {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp, top = 6.dp),
+                    .padding(start = 10.dp, end = 10.dp, bottom = 12.dp, top = 6.dp)
+                    .height(66.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(barFace)
+                    .then(if (!isGlass) Modifier.grain() else Modifier)
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NavIconSlot(activeHome, L.drawable.lucide_ic_house, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.HOME) }
+                NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.LIBRARY) }
+                NavPlusButton(onOpenUpload, size = 46.dp)
+                NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.BIBLE) }
+                ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
+            }
+        }
+        else -> {
+            // Exact WatchHub Split Pill (no shadow halo, borderless)
+            val barHeight = 66.dp
+            val settingsMonoBg = if (isSettingsOpen && activeStyle == NavActiveStyle.MONO) activeFill else barFace
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(start = 10.dp, end = 10.dp, bottom = 12.dp, top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .height(66.dp)
-                        .evenShadow(null, Ink.isDark)
+                        .height(barHeight)
                         .clip(RoundedCornerShape(50))
-                        .background(face)
+                        .background(barFace)
+                        .then(if (!isGlass) Modifier.grain() else Modifier)
                         .padding(horizontal = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NavIconSlot(activeHome, L.drawable.lucide_ic_house, activeFill, big = true) { onSelectTab(NavTab.HOME) }
-                    NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, big = true) { onSelectTab(NavTab.LIBRARY) }
+                    NavIconSlot(activeHome, L.drawable.lucide_ic_house, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.HOME) }
+                    NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.LIBRARY) }
                     NavPlusButton(onOpenUpload, size = 46.dp)
-                    NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, big = true) { onSelectTab(NavTab.BIBLE) }
+                    NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.BIBLE) }
                 }
                 Box(
                     modifier = Modifier
-                        .size(66.dp)
-                        .evenShadow(null, Ink.isDark)
+                        .size(barHeight)
                         .clip(CircleShape)
-                        .background(if (isSettingsOpen) activeFill else face),
+                        .background(settingsMonoBg)
+                        .then(if (!isGlass && !isSettingsOpen) Modifier.grain() else Modifier),
                     contentAlignment = Alignment.Center
                 ) {
                     ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
@@ -497,21 +698,24 @@ private fun NavIconSlot(
     selected: Boolean,
     @DrawableRes icon: Int,
     activeFill: Color,
+    activeTint: Color,
+    grainOnActive: Boolean,
     big: Boolean,
     onClick: () -> Unit
 ) {
     val bg = if (selected) activeFill else Color.Transparent
-    val tint = if (selected) Ink.accent else Ink.text.copy(alpha = 0.85f)
+    val tint = if (selected) activeTint else Ink.muted
     Tap(onClick = onClick, shape = RoundedCornerShape(50)) {
         Box(
             modifier = Modifier
                 .width(if (big) 58.dp else 50.dp)
                 .height(if (big) 48.dp else 42.dp)
                 .clip(RoundedCornerShape(50))
-                .background(bg),
+                .background(bg)
+                .then(if (selected && grainOnActive) Modifier.grain() else Modifier),
             contentAlignment = Alignment.Center
         ) {
-            Lc(icon = icon, tint = tint, size = if (big) 28.dp else 22.dp)
+            Lc(icon = icon, tint = tint, size = if (big) 27.dp else 22.dp)
         }
     }
 }
@@ -526,7 +730,7 @@ private fun NavPlusButton(onClick: () -> Unit, size: Dp) {
                 .background(Ink.accent),
             contentAlignment = Alignment.Center
         ) {
-            Lc(icon = L.drawable.lucide_ic_plus, tint = Ink.onAccent, size = 30.dp)
+            Lc(icon = L.drawable.lucide_ic_plus, tint = Ink.onAccent, size = 28.dp)
         }
     }
 }
