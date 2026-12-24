@@ -1,5 +1,6 @@
 package com.fellowship.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -98,6 +99,20 @@ fun BibleScreen(
     var cachedCount by remember { mutableIntStateOf(BibleApi.cachedChapterCount(context)) }
     var targetScrollVerse by remember { mutableStateOf<Int?>(null) }
 
+    val hasBibleBackStep = activeVerseForSheet != null || showTextSettings || showPickerSheet || viewMode == BibleViewMode.BROWSE
+    BackHandler(enabled = hasBibleBackStep) {
+        when {
+            activeVerseForSheet != null -> activeVerseForSheet = null
+            showTextSettings -> showTextSettings = false
+            showPickerSheet -> if (pickerBook != null) pickerBook = null else showPickerSheet = false
+            viewMode == BibleViewMode.BROWSE -> when {
+                query.isNotEmpty() -> query = ""
+                browseTab != BrowseTab.BOOKS -> browseTab = BrowseTab.BOOKS
+                else -> viewMode = BibleViewMode.READER
+            }
+        }
+    }
+
     fun openChapter(bookId: String, chapter: Int) {
         val book = BibleData.bookById(bookId) ?: return
         val safeCh = chapter.coerceIn(1, book.chapters)
@@ -174,9 +189,9 @@ fun BibleScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     // Book & Chapter reference selector pill
                     Tap(
@@ -184,23 +199,25 @@ fun BibleScreen(
                             pickerBook = activeBook
                             showPickerSheet = true
                         },
+                        modifier = Modifier.weight(1f, fill = false),
                         shape = RoundedCornerShape(50)
                     ) {
                         Row(
                             modifier = Modifier
-                                .height(50.dp)
+                                .height(48.dp)
                                 .background(Ink.surface2).grain()
-                                .padding(horizontal = 16.dp),
+                                .padding(start = 14.dp, end = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = "${if (langMode == BibleLangMode.LUGANDA) activeBook.luganda else activeBook.english} $activeChapter",
                                 style = Type.label.copy(color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
-                            Lc(icon = L.drawable.lucide_ic_chevron_down, tint = Ink.text, size = 23.dp)
+                            Lc(icon = L.drawable.lucide_ic_chevron_down, tint = Ink.text, size = 22.dp)
                         }
                     }
 
@@ -214,42 +231,24 @@ fun BibleScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .height(50.dp)
+                                .height(48.dp)
                                 .background(Ink.surface).grain()
-                                .padding(horizontal = 14.dp),
+                                .padding(horizontal = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = when (langMode) {
-                                    BibleLangMode.ENGLISH -> "EN"
-                                    BibleLangMode.LUGANDA -> "LG"
-                                    BibleLangMode.BOTH -> "EN·LG"
+                                    BibleLangMode.ENGLISH -> "ENG"
+                                    BibleLangMode.LUGANDA -> "LUG"
+                                    BibleLangMode.BOTH -> "ENG | LUG"
                                 },
-                                style = Type.label.copy(color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                style = Type.label.copy(color = Ink.text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
+                                maxLines = 1
                             )
                         }
                     }
 
                     Spacer(Modifier.weight(1f))
-
-                    // Books pill (formerly Aa) — opens full 66-book picker directly
-                    Tap(
-                        onClick = {
-                            pickerBook = null
-                            showPickerSheet = true
-                        },
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .height(50.dp)
-                                .background(Ink.surface).grain()
-                                .padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("Books", style = Type.label.copy(color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.Bold))
-                        }
-                    }
 
                     // Browse / Search button
                     Tap(
@@ -261,11 +260,11 @@ fun BibleScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(50.dp)
+                                .size(48.dp)
                                 .background(Ink.surface).grain(),
                             contentAlignment = Alignment.Center
                         ) {
-                            Lc(icon = L.drawable.lucide_ic_search, tint = Ink.text, size = 26.dp)
+                            Lc(icon = L.drawable.lucide_ic_search, tint = Ink.text, size = 24.dp)
                         }
                     }
                 }
@@ -281,7 +280,7 @@ fun BibleScreen(
                 ) {
                     item {
                         Text(
-                            text = activeBook.category.label.uppercase(),
+                            text = (if (langMode == BibleLangMode.LUGANDA) activeBook.category.lugandaLabel else activeBook.category.label).uppercase(),
                             style = Type.overline.copy(color = Ink.accent, fontSize = 11.sp)
                         )
                         Spacer(Modifier.height(4.dp))
@@ -296,7 +295,7 @@ fun BibleScreen(
                             )
                         } else {
                             Text(
-                                text = "Chapter $activeChapter of ${activeBook.chapters}",
+                                text = if (langMode == BibleLangMode.LUGANDA) "Essuula $activeChapter ku ${activeBook.chapters}" else "Chapter $activeChapter of ${activeBook.chapters}",
                                 style = Type.meta.copy(color = Ink.muted)
                             )
                         }
@@ -467,15 +466,35 @@ fun BibleScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "Bible", style = Type.hero)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Tap(
+                                onClick = {
+                                    when {
+                                        query.isNotEmpty() -> query = ""
+                                        browseTab != BrowseTab.BOOKS -> browseTab = BrowseTab.BOOKS
+                                        else -> viewMode = BibleViewMode.READER
+                                    }
+                                },
+                                modifier = Modifier.size(44.dp),
+                                shape = CircleShape
+                            ) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 30.dp)
+                                }
+                            }
+                            Text(text = "Bible", style = Type.hero)
+                        }
                         Tap(onClick = { viewMode = BibleViewMode.READER }, shape = RoundedCornerShape(50)) {
                             Row(
                                 modifier = Modifier
-                                    .height(38.dp)
+                                    .height(40.dp)
                                     .background(Ink.surface2).grain()
-                                    .padding(horizontal = 12.dp),
+                                    .padding(start = 16.dp, end = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
                             ) {
                                 Text(
                                     text = "${activeBook.abbr} $activeChapter",
@@ -598,24 +617,27 @@ fun BibleScreen(
                         // Testament filter pills
                         item {
                             Row(
-                                modifier = Modifier.padding(bottom = 14.dp),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 listOf("All (66)", "Old (39)", "New (27)").forEachIndexed { idx, label ->
                                     val on = testamentFilter == idx
                                     Box(
                                         modifier = Modifier
+                                            .weight(1f)
                                             .clip(RoundedCornerShape(50))
                                             .background(if (on) Ink.monoSelectedBg else Ink.surface)
                                             .clickable { testamentFilter = idx }
-                                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = label,
                                             style = Type.meta.copy(
                                                 color = if (on) Ink.monoSelectedFg else Ink.muted,
                                                 fontWeight = FontWeight.SemiBold
-                                            )
+                                            ),
+                                            maxLines = 1
                                         )
                                     }
                                 }
@@ -626,7 +648,7 @@ fun BibleScreen(
                         groupedBooks.forEach { (category, booksInCat) ->
                             item(key = "cat_${category.name}") {
                                 Text(
-                                    text = category.label.uppercase(),
+                                    text = (if (langMode == BibleLangMode.LUGANDA) category.lugandaLabel else category.label).uppercase(),
                                     style = Type.overline.copy(color = Ink.faint, fontSize = 11.sp),
                                     modifier = Modifier.padding(top = 6.dp, bottom = 8.dp)
                                 )
@@ -1358,11 +1380,11 @@ private fun BookChapterPickerSheet(
                 Tap(onClick = { selectedBook = null }, shape = CircleShape) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(42.dp)
                             .background(Ink.surface2).grain(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 23.dp)
+                        Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 28.dp)
                     }
                 }
             }
@@ -1371,11 +1393,11 @@ private fun BookChapterPickerSheet(
             Tap(onClick = onOpenTextSettings, shape = CircleShape) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(42.dp)
                         .background(Ink.surface2).grain(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Aa", style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.Bold))
+                    Text("Aa", style = Type.meta.copy(color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold))
                 }
             }
         },
@@ -1397,7 +1419,6 @@ private fun BookChapterPickerSheet(
                     Tap(onClick = { selectedBook = null }, shape = RoundedCornerShape(50)) {
                         Row(
                             modifier = Modifier
-                                .background(Ink.surface2).grain()
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)

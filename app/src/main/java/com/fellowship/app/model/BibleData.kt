@@ -6,17 +6,17 @@ import com.fellowship.app.ui.theme.BibleLangMode
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class BibleCategory(val label: String, val oldTestament: Boolean) {
-    LAW("Law", true),
-    HISTORY_OT("History", true),
-    WISDOM("Poetry & Wisdom", true),
-    MAJOR_PROPHETS("Major Prophets", true),
-    MINOR_PROPHETS("Minor Prophets", true),
-    GOSPELS("Gospels", false),
-    HISTORY_NT("Church History", false),
-    PAUL_LETTERS("Paul's Letters", false),
-    GENERAL_LETTERS("General Letters", false),
-    PROPHECY("Prophecy", false)
+enum class BibleCategory(val label: String, val lugandaLabel: String, val oldTestament: Boolean) {
+    LAW("Law", "Amateeka", true),
+    HISTORY_OT("History", "Ebyafaayo", true),
+    WISDOM("Poetry & Wisdom", "Amagezi n'Ebitontome", true),
+    MAJOR_PROPHETS("Major Prophets", "Bannabbi Abakulu", true),
+    MINOR_PROPHETS("Minor Prophets", "Bannabbi Abato", true),
+    GOSPELS("Gospels", "Enjiri", false),
+    HISTORY_NT("Church History", "Ebyafaayo by'Ekkanisa", false),
+    PAUL_LETTERS("Paul's Letters", "Ebbaluwa za Pawulo", false),
+    GENERAL_LETTERS("General Letters", "Ebbaluwa Ennaawa", false),
+    PROPHECY("Prophecy", "Obunnabbi", false)
 }
 
 data class BibleBook(

@@ -1,5 +1,6 @@
 package com.fellowship.app
 
+import androidx.activity.compose.BackHandler
 import android.Manifest
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
@@ -41,6 +42,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -211,12 +213,26 @@ private fun FellowshipApp(
     var isSettingsOpen by remember { mutableStateOf(false) }
     var activeMessage by remember { mutableStateOf(messages.first()) }
     var showUploadSheet by remember { mutableStateOf(false) }
-    var showEntrySplash by remember { mutableStateOf(true) }
+    var showEntrySplash by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(Unit) {
-        delay(2600L)
-        showEntrySplash = false
+        if (showEntrySplash) {
+            delay(2600L)
+            showEntrySplash = false
+        }
     }
     var actionMessage by remember { mutableStateOf<MessageItem?>(null) }
+
+    BackHandler(
+        enabled = showUploadSheet || actionMessage != null || isSettingsOpen || selectedTab != NavTab.HOME
+    ) {
+        when {
+            showUploadSheet -> showUploadSheet = false
+            actionMessage != null -> actionMessage = null
+            isSettingsOpen -> isSettingsOpen = false
+            selectedTab == NavTab.MESSAGES -> selectedTab = NavTab.LIBRARY
+            selectedTab != NavTab.HOME -> selectedTab = NavTab.HOME
+        }
+    }
     var downloadedIds by remember { mutableStateOf(DownloadHelper.getDownloadedIds(context)) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var dismissUpdate by remember { mutableStateOf(false) }
@@ -455,7 +471,7 @@ private fun FellowshipApp(
         visible = showEntrySplash,
         exit = fadeOut(tween(450))
     ) {
-        JehovaEzerEntrySplash(
+        JehovahEzerEntrySplash(
             bgGradient = settings.bgGradient,
             onSkip = { showEntrySplash = false }
         )
@@ -522,11 +538,11 @@ private fun FellowshipApp(
 }
 
 @Composable
-private fun JehovaEzerEntrySplash(
+private fun JehovahEzerEntrySplash(
     bgGradient: String,
     onSkip: () -> Unit
 ) {
-    val title = "Jehova Ezer"
+    val title = "Jehovah Ezer"
     val emblemScale = remember { Animatable(1.45f) }
     val emblemAlpha = remember { Animatable(0f) }
     val subAlpha = remember { Animatable(0f) }

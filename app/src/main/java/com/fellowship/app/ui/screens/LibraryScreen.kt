@@ -1,5 +1,6 @@
 package com.fellowship.app.ui.screens
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -91,7 +92,9 @@ fun LibraryScreen(
                 Spacer(Modifier.height(3.dp))
                 Text(
                     text = "${messages.size} messages · ${downloadedIds.size} saved offline",
-                    style = Type.meta
+                    style = Type.meta,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(14.dp))
                 BarChoices(

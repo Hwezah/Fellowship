@@ -289,19 +289,13 @@ object SettingsStore {
 }
 
 private val grainBrushCache: ShaderBrush by lazy {
-    val size = 192
-    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bmp)
-    val paint = Paint()
-    val rng = Random(42)
-    for (y in 0 until size step 2) {
-        for (x in 0 until size step 2) {
-            val alpha = rng.nextInt(6, 20)
-            val shade = if (rng.nextBoolean()) 255 else 0
-            paint.color = android.graphics.Color.argb(alpha, shade, shade, shade)
-            canvas.drawRect(x.toFloat(), y.toFloat(), (x + 2).toFloat(), (y + 2).toFloat(), paint)
-        }
+    val n = 192
+    val r = Random(42)
+    val px = IntArray(n * n) {
+        val v = if (r.nextBoolean()) 255 else 0
+        android.graphics.Color.argb(r.nextInt(0, 22), v, v, v)
     }
+    val bmp = Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888)
     ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
 }
 

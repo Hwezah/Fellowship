@@ -130,7 +130,7 @@ fun HomeScreen(
                             style = Type.overline.copy(color = Ink.accent, fontSize = 10.sp)
                         )
                         Text(
-                            text = "Jehova Ezer",
+                            text = "Jehovah Ezer",
                             style = Type.display.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         )
                         Text(

@@ -45,8 +45,12 @@ import java.security.MessageDigest
 object AdminLock {
     private const val PREFS = "fellowship_admin_lock"
     private const val KEY_PIN = "admin_pin_code"
+    private const val KEY_PRIMARY_PASS_DIGEST = "admin_primary_pass_digest"
     private const val KEY_PASS_DIGEST = "admin_pass_digest"
+    private const val KEY_INIT_DEFAULT = "admin_default_lock_initialized"
     private const val KEY_TIMEOUT = "admin_lock_timeout"
+    // Salted SHA-256 digest of the pre-configured admin lock password
+    private const val DEFAULT_PRIMARY_DIGEST = "5bda89ec624b1423fff97ebd64181f93d60febbf91466e86720a313c016b57c1"
 
     const val IMMEDIATELY = 0L
     const val UNTIL_CLOSED = -1L
@@ -72,7 +76,7 @@ object AdminLock {
     var asks by mutableIntStateOf(0)
         private set
 
-    var askingReason by mutableStateOf("Admin PIN required")
+    var askingReason by mutableStateOf("Admin password or PIN required")
         private set
 
     var timeout by mutableLongStateOf(UNTIL_CLOSED)
@@ -85,6 +89,12 @@ object AdminLock {
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = p
         timeout = p.getLong(KEY_TIMEOUT, UNTIL_CLOSED)
+        if (!p.getBoolean(KEY_INIT_DEFAULT, false)) {
+            p.edit()
+                .putString(KEY_PRIMARY_PASS_DIGEST, DEFAULT_PRIMARY_DIGEST)
+                .putBoolean(KEY_INIT_DEFAULT, true)
+                .apply()
+        }
     }
 
     private fun digest(text: String): String =
@@ -94,7 +104,9 @@ object AdminLock {
 
     fun code(): String? = prefs?.getString(KEY_PIN, null)?.takeIf { it.length == 4 }
 
-    fun isEnabled(): Boolean = code() != null
+    fun hasPrimaryPassword(): Boolean = prefs?.getString(KEY_PRIMARY_PASS_DIGEST, null) != null
+
+    fun isEnabled(): Boolean = code() != null || hasPrimaryPassword()
 
     fun setPin(newPin: String?) {
         val clean = newPin?.takeIf { it.length == 4 && it.all(Char::isDigit) }
@@ -102,6 +114,7 @@ object AdminLock {
             if (clean == null) remove(KEY_PIN) else putString(KEY_PIN, clean)
         }?.apply()
         if (clean == null) {
+            prefs?.edit()?.remove(KEY_PRIMARY_PASS_DIGEST)?.apply()
             unlocked = false
             asking = false
             pendingAction = null
@@ -170,8 +183,10 @@ object AdminLock {
     }
 
     fun tryPassword(typed: String): Boolean {
-        val saved = prefs?.getString(KEY_PASS_DIGEST, null) ?: return false
-        val ok = digest(typed.trim()) == saved
+        val d = digest(typed.trim())
+        val primary = prefs?.getString(KEY_PRIMARY_PASS_DIGEST, null)
+        val backup = prefs?.getString(KEY_PASS_DIGEST, null)
+        val ok = (primary != null && d == primary) || (backup != null && d == backup)
         if (ok) markUnlocked()
         return ok
     }
@@ -193,7 +208,7 @@ fun AdminLockSheet() {
     if (!AdminLock.asking) return
     val context = LocalContext.current
     var typed by remember(AdminLock.asks) { mutableStateOf("") }
-    var byPassword by remember(AdminLock.asks) { mutableStateOf(false) }
+    var byPassword by remember(AdminLock.asks) { mutableStateOf(AdminLock.code() == null) }
     var focused by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -314,7 +329,31 @@ fun AdminLockSheet() {
                 Spacer(Modifier.width(22.dp))
             }
 
-            if (AdminLock.hasPassword()) {
+            if (byPassword) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Ink.monoSelectedBg)
+                        .clickable {
+                            if (AdminLock.tryPassword(typed)) {
+                                AdminLock.completePending()
+                            } else {
+                                typed = ""
+                                Toast.makeText(context, "Wrong password", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Unlock",
+                        style = Type.label.copy(color = Ink.monoSelectedFg, fontWeight = FontWeight.Bold)
+                    )
+                }
+            }
+
+            if (AdminLock.code() != null && AdminLock.hasPassword()) {
                 Text(
                     text = if (byPassword) "Use 4-digit PIN instead" else "Forgot PIN? Use password",
                     style = Type.meta.copy(color = Ink.accent, fontWeight = FontWeight.SemiBold),

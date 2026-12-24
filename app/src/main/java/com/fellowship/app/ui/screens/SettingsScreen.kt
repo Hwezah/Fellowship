@@ -1,5 +1,6 @@
 package com.fellowship.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -77,6 +78,15 @@ fun SettingsScreen(
     var signedInEmail by remember { mutableStateOf<String?>(null) }
     var showAuthSheet by remember { mutableStateOf(false) }
 
+    BackHandler(enabled = true) {
+        when {
+            showAuthSheet -> showAuthSheet = false
+            activePanel != SettingsPanel.ROOT -> activePanel = SettingsPanel.ROOT
+            search.isNotEmpty() -> search = ""
+            else -> onClose()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -129,7 +139,7 @@ fun SettingsScreen(
                 SettingsEntryItem(
                     L.drawable.lucide_ic_lock,
                     "Admin Lock",
-                    if (AdminLock.isEnabled()) "PIN active · Protects uploads & deletes" else "Off · Protect uploads & deletes",
+                    if (AdminLock.isEnabled()) "Locked · Protects uploads & deletes" else "Off · Protect uploads & deletes",
                     SettingsPanel.ADMIN_LOCK
                 )
             )
@@ -233,7 +243,11 @@ fun SettingsScreen(
                             leading = L.drawable.lucide_ic_link
                         )
                         Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val ytConnected = YouTubeChannelSync.getSavedChannelId(context).isNotBlank()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             Tap(
                                 onClick = {
                                     if (!syncing) {
@@ -253,11 +267,13 @@ fun SettingsScreen(
                                         }
                                     }
                                 },
+                                modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .height(44.dp)
+                                        .fillMaxWidth()
+                                        .height(if (ytConnected) 42.dp else 50.dp)
                                         .background(Ink.monoSelectedBg)
                                         .padding(horizontal = 18.dp),
                                     contentAlignment = Alignment.Center
@@ -269,7 +285,7 @@ fun SettingsScreen(
                                 }
                             }
 
-                            if (YouTubeChannelSync.getSavedChannelId(context).isNotBlank()) {
+                            if (ytConnected) {
                                 Tap(
                                     onClick = {
                                         YouTubeChannelSync.disconnect(context)
@@ -278,11 +294,13 @@ fun SettingsScreen(
                                         statusText = "Disconnected. Local Fellowship messages remain available."
                                         Toast.makeText(context, "YouTube channel disconnected", Toast.LENGTH_SHORT).show()
                                     },
+                                    modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .height(44.dp)
+                                            .fillMaxWidth()
+                                            .height(42.dp)
                                             .background(Ink.surface2).grain()
                                             .padding(horizontal = 16.dp),
                                         contentAlignment = Alignment.Center
@@ -317,9 +335,14 @@ fun SettingsScreen(
                             keyboardType = KeyboardType.NumberPassword
                         )
                         Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             Box(
                                 modifier = Modifier
+                                    .weight(1f)
+                                    .height(if (lockEnabled) 42.dp else 50.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(Ink.monoSelectedBg)
                                     .clickable {
@@ -332,7 +355,8 @@ fun SettingsScreen(
                                             Toast.makeText(context, "Enter exactly 4 digits", Toast.LENGTH_SHORT).show()
                                         }
                                     }
-                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                                    .padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     if (lockEnabled) "Change PIN" else "Enable Lock",
@@ -342,6 +366,8 @@ fun SettingsScreen(
                             if (lockEnabled) {
                                 Box(
                                     modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(Ink.surface2).grain()
                                         .clickable {
@@ -351,7 +377,8 @@ fun SettingsScreen(
                                                 Toast.makeText(context, "Admin Lock disabled", Toast.LENGTH_SHORT).show()
                                             }
                                         }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text("Disable", style = Type.meta.copy(color = Ink.danger, fontWeight = FontWeight.SemiBold))
                                 }
@@ -370,9 +397,14 @@ fun SettingsScreen(
                             keyboardType = KeyboardType.Password
                         )
                         Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             Box(
                                 modifier = Modifier
+                                    .weight(1f)
+                                    .height(if (hasPass) 42.dp else 50.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(Ink.surface2).grain()
                                     .clickable {
@@ -385,13 +417,16 @@ fun SettingsScreen(
                                             Toast.makeText(context, "Use at least 4 characters", Toast.LENGTH_SHORT).show()
                                         }
                                     }
-                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                                    .padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text("Save password", style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold))
                             }
                             if (hasPass) {
                                 Box(
                                     modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(Ink.surface2).grain()
                                         .clickable {
@@ -399,7 +434,8 @@ fun SettingsScreen(
                                             hasPass = false
                                             Toast.makeText(context, "Recovery password removed", Toast.LENGTH_SHORT).show()
                                         }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text("Remove", style = Type.meta.copy(color = Ink.muted, fontWeight = FontWeight.SemiBold))
                                 }
@@ -427,13 +463,16 @@ fun SettingsScreen(
                         ) {
                             Box(
                                 modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(Ink.surface2).grain()
                                     .clickable {
                                         AdminLock.relock()
                                         Toast.makeText(context, "Admin locked", Toast.LENGTH_SHORT).show()
                                     }
-                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                                    .padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text("Lock now", style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold))
                             }
@@ -575,12 +614,16 @@ fun SettingsScreen(
                                     }
                                 }
                             },
+                            modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Box(
                                 modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
                                     .background(Ink.monoSelectedBg)
-                                    .padding(horizontal = 18.dp, vertical = 11.dp)
+                                    .padding(horizontal = 18.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text("Check & update", style = Type.meta.copy(color = Ink.monoSelectedFg, fontWeight = FontWeight.SemiBold))
                             }

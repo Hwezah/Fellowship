@@ -335,7 +335,7 @@ fun BarChoices(
                     if (on) {
                         Box(
                             Modifier
-                                .size(5.dp)
+                                .size(6.dp)
                                 .clip(CircleShape)
                                 .background(Ink.text)
                         )
@@ -346,7 +346,7 @@ fun BarChoices(
                         style = Type.meta.copy(
                             color = if (on) Ink.text else Ink.muted,
                             fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 13.5.sp
+                            fontSize = 15.sp
                         ),
                         maxLines = 1
                     )
@@ -356,9 +356,10 @@ fun BarChoices(
                 val pipeColor = if (idx % 2 == 0) Ink.accent else Ink.download
                 Box(
                     Modifier
-                        .width(1.dp)
-                        .height(14.dp)
-                        .background(pipeColor.copy(alpha = 0.72f))
+                        .width(2.dp)
+                        .height(16.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(pipeColor.copy(alpha = 0.88f))
                 )
             }
         }
@@ -658,7 +659,7 @@ fun FellowshipBottomNav(
                 ) {
                     NavIconSlot(activeHome, R.drawable.ic_home_church, Color.Transparent, activeTint, false, big = true) { onSelectTab(NavTab.HOME) }
                     NavIconSlot(activeLib, L.drawable.lucide_ic_library, Color.Transparent, activeTint, false, big = true) { onSelectTab(NavTab.LIBRARY) }
-                    NavPlusButton(onOpenUpload, size = 44.dp)
+                    NavIconSlot(false, L.drawable.lucide_ic_plus, Color.Transparent, activeTint, false, big = true) { onOpenUpload() }
                     NavIconSlot(activeBible, R.drawable.ic_bible_flat, Color.Transparent, activeTint, false, big = true) { onSelectTab(NavTab.BIBLE) }
                     ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
                 }
@@ -677,7 +678,7 @@ fun FellowshipBottomNav(
             ) {
                 NavIconSlot(activeHome, R.drawable.ic_home_church, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.HOME) }
                 NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.LIBRARY) }
-                NavPlusButton(onOpenUpload, size = 44.dp)
+                NavIconSlot(false, L.drawable.lucide_ic_plus, Color.Transparent, activeTint, false, big = true) { onOpenUpload() }
                 NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.BIBLE) }
                 ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
             }
@@ -698,7 +699,7 @@ fun FellowshipBottomNav(
             ) {
                 NavIconSlot(activeHome, R.drawable.ic_home_church, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.HOME) }
                 NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.LIBRARY) }
-                NavPlusButton(onOpenUpload, size = 46.dp)
+                NavIconSlot(false, L.drawable.lucide_ic_plus, Color.Transparent, activeTint, false, big = true) { onOpenUpload() }
                 NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.BIBLE) }
                 ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
             }
@@ -728,7 +729,7 @@ fun FellowshipBottomNav(
                 ) {
                     NavIconSlot(activeHome, R.drawable.ic_home_church, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.HOME) }
                     NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.LIBRARY) }
-                    NavPlusButton(onOpenUpload, size = 46.dp)
+                    NavIconSlot(false, L.drawable.lucide_ic_plus, Color.Transparent, activeTint, false, big = true) { onOpenUpload() }
                     NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.BIBLE) }
                 }
                 Box(
@@ -773,17 +774,3 @@ private fun NavIconSlot(
     }
 }
 
-@Composable
-private fun NavPlusButton(onClick: () -> Unit, size: Dp) {
-    Tap(onClick = onClick, shape = CircleShape) {
-        Box(
-            modifier = Modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(Ink.accent),
-            contentAlignment = Alignment.Center
-        ) {
-            Lc(icon = L.drawable.lucide_ic_plus, tint = Ink.onAccent, size = 28.dp)
-        }
-    }
-}
