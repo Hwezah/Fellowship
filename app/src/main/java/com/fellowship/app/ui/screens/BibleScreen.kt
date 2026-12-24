@@ -741,7 +741,7 @@ fun BibleScreen(
                     }
 
                     BrowseTab.SEARCH -> {
-                        val parsedRef = remember(query) { BibleApi.parseReference(query) }
+                        val parsedRef = BibleApi.parseReference(query)
                         if (parsedRef != null) {
                             item(key = "ref_jump") {
                                 val (refBook, refCh, refV) = parsedRef
