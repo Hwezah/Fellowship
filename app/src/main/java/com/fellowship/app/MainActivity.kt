@@ -239,6 +239,14 @@ private fun FellowshipApp(
     var pendingUpdateDownloadId by remember { mutableLongStateOf(-1L) }
     val updateDownloading by AutoUpdater.isDownloading.collectAsState()
     val updateReady by AutoUpdater.isReadyToInstall.collectAsState()
+    val updateProgress by AutoUpdater.downloadProgress.collectAsState()
+
+    LaunchedEffect(updateDownloading) {
+        while (updateDownloading) {
+            if (!AutoUpdater.pollDownloadProgress(context)) break
+            kotlinx.coroutines.delay(250L)
+        }
+    }
 
     val prefs = remember { context.getSharedPreferences("fellowship_prefs", Context.MODE_PRIVATE) }
     var youtubeAccount by remember { mutableStateOf(prefs.getString("youtube_account", null)) }
@@ -382,6 +390,7 @@ private fun FellowshipApp(
                     info = info,
                     isDownloading = updateDownloading,
                     isReady = updateReady,
+                    progress = updateProgress,
                     onUpdateClick = {
                         if (updateReady) {
                             AutoUpdater.launchInstallerIfPresent(context)

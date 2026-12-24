@@ -46,6 +46,11 @@ object AutoUpdater {
     private val _isReadyToInstall = MutableStateFlow(false)
     val isReadyToInstall: StateFlow<Boolean> = _isReadyToInstall.asStateFlow()
 
+    private val _downloadProgress = MutableStateFlow(0f)
+    val downloadProgress: StateFlow<Float> = _downloadProgress.asStateFlow()
+
+    private var activeDownloadId: Long = -1L
+
     private fun parseBuildNumber(name: String): Int {
         val m = Regex("Build #(\\d+)").find(name)
         return m?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
@@ -128,6 +133,7 @@ object AutoUpdater {
         val outFile = updateFile(context)
         if (outFile.exists()) outFile.delete()
         _isReadyToInstall.value = false
+        _downloadProgress.value = 0f
         _isDownloading.value = true
 
         val request = DownloadManager.Request(Uri.parse(info.downloadUrl))
@@ -137,11 +143,47 @@ object AutoUpdater {
             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, UPDATE_FILE_NAME)
 
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        return dm.enqueue(request)
+        val id = dm.enqueue(request)
+        activeDownloadId = id
+        return id
+    }
+
+    fun pollDownloadProgress(context: Context): Boolean {
+        val id = activeDownloadId
+        if (id < 0L || !_isDownloading.value) return false
+        return runCatching {
+            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            dm.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+                if (cursor != null && cursor.moveToFirst()) {
+                    val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    val downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                    val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                    if (total > 0L) {
+                        _downloadProgress.value = (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                    }
+                    when (status) {
+                        DownloadManager.STATUS_SUCCESSFUL -> {
+                            _downloadProgress.value = 1f
+                            false
+                        }
+                        DownloadManager.STATUS_FAILED -> {
+                            _isDownloading.value = false
+                            _downloadProgress.value = 0f
+                            false
+                        }
+                        else -> true
+                    }
+                } else {
+                    false
+                }
+            }
+        }.getOrDefault(false)
     }
 
     fun onDownloadComplete(context: Context, info: UpdateInfo?) {
         _isDownloading.value = false
+        _downloadProgress.value = 1f
+        activeDownloadId = -1L
         if (updateFile(context).let { it.exists() && it.length() > 100_000L }) {
             _isReadyToInstall.value = true
             info?.let { markUpdatePrompted(context, it) }

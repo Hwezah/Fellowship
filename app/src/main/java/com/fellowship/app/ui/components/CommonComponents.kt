@@ -444,18 +444,22 @@ fun UpdateBanner(
     info: UpdateInfo,
     isDownloading: Boolean = false,
     isReady: Boolean = false,
+    progress: Float = 0f,
     onUpdateClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(Ink.surface2).grain()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
         Lc(icon = R.drawable.ic_download, tint = if (isReady) Ink.download else Ink.text, size = 23.dp)
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -468,8 +472,10 @@ fun UpdateBanner(
                 style = Type.label.copy(color = Ink.text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
                 maxLines = 1
             )
+            val baseLabel = if (info.buildNumber > 0) "Build #${info.buildNumber}" else info.releaseName
+            val pctLabel = if (isDownloading && progress > 0f) " · ${(progress * 100).toInt()}%" else ""
             Text(
-                text = if (info.buildNumber > 0) "Build #${info.buildNumber}" else info.releaseName,
+                text = baseLabel + pctLabel,
                 style = Type.meta.copy(color = Ink.muted, fontSize = 11.sp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -500,6 +506,26 @@ fun UpdateBanner(
         Tap(onClick = onDismiss, shape = CircleShape, modifier = Modifier.size(28.dp)) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Lc(icon = L.drawable.lucide_ic_x, tint = Ink.muted, size = 19.dp)
+            }
+        }
+        }
+        if (isDownloading) {
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Ink.surface)
+            ) {
+                val fillFraction = if (progress > 0f) progress.coerceIn(0.03f, 1f) else 0.12f
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fillFraction)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(50))
+                        .background(Ink.download)
+                )
             }
         }
     }
