@@ -549,7 +549,7 @@ fun LibraryScreen(
                                 speaker = "Downloaded offline",
                                 date = "Downloads/Fellowship",
                                 duration = f.ext,
-                                thumbnailRes = com.fellowship.app.R.drawable.thumb_grace,
+                                thumbnailRes = com.fellowship.app.R.drawable.demo_thumb_1,
                                 description = "Playing from local storage (${f.file.name}).",
                                 videoUrl = f.file.toURI().toString()
                             )
