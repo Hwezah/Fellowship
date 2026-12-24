@@ -36,7 +36,7 @@ fun UploadSheet(
             onDismiss = { showYouTubeConnect = false },
             rail = Ink.accent
         ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Column(modifier = Modifier.padding(vertical = 8.dp)) {
                 Text(
                     text = "Paste a YouTube video link or connect your church channel to share recorded messages.",
                     style = Type.body
@@ -82,7 +82,8 @@ fun UploadSheet(
     } else {
         BottomSheet(
             title = "Share to Fellowship",
-            onDismiss = onDismiss
+            onDismiss = onDismiss,
+            contentPadding = 0.dp
         ) {
             SheetAction(
                 label = "Record video",

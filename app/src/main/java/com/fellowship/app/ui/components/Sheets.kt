@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.R as L
@@ -61,6 +62,7 @@ fun BottomSheet(
     leading: (@Composable () -> Unit)? = null,
     tight: Boolean = false,
     rail: Color? = null,
+    contentPadding: Dp = 20.dp,
     content: @Composable () -> Unit
 ) {
     val density = LocalDensity.current
@@ -207,7 +209,17 @@ fun BottomSheet(
                     }
                 }
 
-                content()
+                if (contentPadding > 0.dp) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = contentPadding)
+                    ) {
+                        content()
+                    }
+                } else {
+                    content()
+                }
             }
         }
     }
@@ -234,7 +246,7 @@ fun <T> Sheet(
     rail: Color? = null,
     header: (@Composable () -> Unit)? = null
 ) {
-    BottomSheet(title = title, onDismiss = onDismiss, tight = true, rail = rail) {
+    BottomSheet(title = title, onDismiss = onDismiss, tight = true, rail = rail, contentPadding = 0.dp) {
         if (header != null) {
             Box(Modifier.padding(horizontal = 11.dp, vertical = 4.dp)) { header() }
         }
@@ -336,6 +348,7 @@ fun SheetAction(
     hint: String? = null,
     tint: Color? = null,
     enabled: Boolean = true,
+    horizontalPadding: Dp = 20.dp,
     trailing: (@Composable () -> Unit)? = null
 ) {
     val labelColor = tint ?: Ink.text
@@ -344,12 +357,12 @@ fun SheetAction(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.4f)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 13.dp),
+            .padding(horizontal = horizontalPadding, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
             Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-                Lc(icon = icon, tint = labelColor, size = 20.dp)
+                Lc(icon = icon, tint = labelColor, size = 24.dp)
             }
             Spacer(Modifier.width(10.dp))
         }
@@ -395,7 +408,7 @@ fun SheetToggle(
     ) {
         if (icon != null) {
             Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-                Lc(icon = icon, tint = Ink.text, size = 20.dp)
+                Lc(icon = icon, tint = Ink.text, size = 24.dp)
             }
             Spacer(Modifier.width(10.dp))
         }

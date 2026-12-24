@@ -99,7 +99,7 @@ fun MessagesScreen(
                                 Lc(
                                     icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
                                     tint = if (saved) Ink.download else Ink.text,
-                                    size = 24.dp
+                                    size = 27.dp
                                 )
                             }
                         }
@@ -185,7 +185,7 @@ fun MessagesScreen(
                             }
                             Tap(onClick = { rowExpanded = !rowExpanded }, modifier = Modifier.size(38.dp)) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Lc(icon = L.drawable.lucide_ic_info, tint = Ink.text.copy(alpha = 0.85f), size = 22.dp)
+                                    Lc(icon = L.drawable.lucide_ic_info, tint = Ink.text.copy(alpha = 0.85f), size = 26.dp)
                                 }
                             }
                             Tap(onClick = { onDownloadMessage(item) }, modifier = Modifier.size(38.dp)) {
@@ -193,7 +193,7 @@ fun MessagesScreen(
                                     Lc(
                                         icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
                                         tint = if (saved) Ink.download else Ink.text,
-                                        size = 24.dp
+                                        size = 27.dp
                                     )
                                 }
                             }
@@ -267,7 +267,7 @@ fun MessagesScreen(
                                     Spacer(Modifier.width(6.dp))
                                     Tap(onClick = { rowExpanded = !rowExpanded }, modifier = Modifier.size(30.dp)) {
                                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                            Lc(icon = L.drawable.lucide_ic_info, tint = Ink.text.copy(alpha = 0.85f), size = 20.dp)
+                                            Lc(icon = L.drawable.lucide_ic_info, tint = Ink.text.copy(alpha = 0.85f), size = 24.dp)
                                         }
                                     }
                                     Spacer(Modifier.width(4.dp))
@@ -276,7 +276,7 @@ fun MessagesScreen(
                                             Lc(
                                                 icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
                                                 tint = if (saved) Ink.download else Ink.text,
-                                                size = 21.dp
+                                                size = 25.dp
                                             )
                                         }
                                     }

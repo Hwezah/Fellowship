@@ -79,8 +79,13 @@ object DownloadHelper {
             ?.toSet() ?: emptySet()
     }
 
-    fun downloadsDir(context: Context): File =
-        (context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir).apply { mkdirs() }
+    fun downloadsDir(context: Context): File {
+        val pub = runCatching {
+            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Fellowship").apply { mkdirs() }
+        }.getOrNull()
+        return if (pub != null && pub.exists()) pub
+        else (context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir).apply { mkdirs() }
+    }
 
     fun hasEnoughSpace(context: Context): Boolean = runCatching {
         val stat = StatFs(downloadsDir(context).absolutePath)
@@ -281,7 +286,7 @@ object DownloadHelper {
                 .setTitle("${item.title} (${format.ext.uppercase()})")
                 .setDescription("Downloading from ${item.speaker}")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, safeName)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Fellowship/$safeName")
 
             val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val dmId = dm.enqueue(request)

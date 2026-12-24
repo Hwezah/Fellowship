@@ -111,9 +111,10 @@ val ACCENT_SHADES = listOf(
     AccentShade("White", Color(0xFFECECEC))
 )
 
-val BG_GRADIENTS = listOf("None", "Sunset", "Ocean", "Aurora", "Berry", "Tropical", "Neon", "Solar")
+val BG_GRADIENTS = listOf("None", "Blue", "Sunset", "Ocean", "Aurora", "Berry", "Tropical", "Neon", "Solar")
 
 fun bgGradientSwatch(preset: String): List<Color>? = when (preset) {
+    "Blue" -> listOf(Color(0xFF0A5A96), Color(0xFF040A12))
     "Sunset" -> listOf(Color(0xFFFF5E3A), Color(0xFFE040FB), Color(0xFFFFB800))
     "Ocean" -> listOf(Color(0xFF00B4FF), Color(0xFF5B5CE6), Color(0xFF00E5B8))
     "Aurora" -> listOf(Color(0xFF00E676), Color(0xFF2979FF), Color(0xFFB388FF))
@@ -218,7 +219,7 @@ object Type {
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.AMOLED,
     val accentName: String = "Red",
-    val bgGradient: String = "None",
+    val bgGradient: String = "Blue",
     val filmGrain: Boolean = false,
     val navStyle: NavStyle = NavStyle.PILL_SPLIT,
     val navGlassStyle: NavGlassStyle = NavGlassStyle.FROSTED,
@@ -244,7 +245,7 @@ object SettingsStore {
         return AppSettings(
             themeMode = runCatching { ThemeMode.valueOf(p.getString("themeMode", ThemeMode.AMOLED.name)!!) }.getOrDefault(ThemeMode.AMOLED),
             accentName = p.getString("accentName", "Red") ?: "Red",
-            bgGradient = p.getString("bgGradient", "None") ?: "None",
+            bgGradient = p.getString("bgGradient", "Blue") ?: "Blue",
             filmGrain = p.getBoolean("filmGrain", false),
             navStyle = runCatching { NavStyle.valueOf(p.getString("navStyle", NavStyle.PILL_SPLIT.name)!!) }.getOrDefault(NavStyle.PILL_SPLIT),
             navGlassStyle = runCatching { NavGlassStyle.valueOf(p.getString("navGlassStyle", NavGlassStyle.FROSTED.name)!!) }.getOrDefault(NavGlassStyle.FROSTED),
@@ -293,19 +294,19 @@ private val grainBrushCache: ShaderBrush by lazy {
     val canvas = Canvas(bmp)
     val paint = Paint()
     val rng = Random(42)
-    for (y in 0 until size) {
-        for (x in 0 until size) {
-            val alpha = rng.nextInt(0, 10)
+    for (y in 0 until size step 2) {
+        for (x in 0 until size step 2) {
+            val alpha = rng.nextInt(6, 20)
             val shade = if (rng.nextBoolean()) 255 else 0
             paint.color = android.graphics.Color.argb(alpha, shade, shade, shade)
-            canvas.drawPoint(x.toFloat(), y.toFloat(), paint)
+            canvas.drawRect(x.toFloat(), y.toFloat(), (x + 2).toFloat(), (y + 2).toFloat(), paint)
         }
     }
     ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
 }
 
-fun Modifier.grain(): Modifier = this.drawBehind {
-    if (!Ink.plain) {
+fun Modifier.grain(force: Boolean = false): Modifier = this.drawBehind {
+    if (force || !Ink.plain) {
         drawRect(brush = grainBrushCache)
     }
 }
@@ -313,18 +314,18 @@ fun Modifier.grain(): Modifier = this.drawBehind {
 fun Modifier.ambientBg(preset: String): Modifier = this.drawBehind {
     drawRect(color = Ink.bg)
     val swatch = bgGradientSwatch(preset) ?: return@drawBehind
-    val a1 = if (Ink.isDark) 0.34f else 0.24f
-    val a2 = if (Ink.isDark) 0.24f else 0.17f
-    val a3 = if (Ink.isDark) 0.15f else 0.11f
+    val a1 = if (Ink.isDark) 0.20f else 0.14f
+    val a2 = if (Ink.isDark) 0.09f else 0.06f
+    val aTail = if (Ink.isDark) 0.025f else 0.015f
     drawRect(
         brush = Brush.verticalGradient(
-            colors = listOf(
-                swatch[0].copy(alpha = a1),
-                swatch[1].copy(alpha = a2),
-                swatch[2].copy(alpha = a3),
-                Color.Transparent
+            colorStops = arrayOf(
+                0.00f to swatch[0].copy(alpha = a1),
+                0.35f to swatch[1].copy(alpha = a2),
+                0.68f to swatch[1].copy(alpha = aTail),
+                1.00f to Color.Transparent
             ),
-            endY = size.height * 0.72f
+            endY = size.height * 0.92f
         )
     )
 }

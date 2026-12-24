@@ -20,12 +20,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.R as L
 import com.fellowship.app.R
 import com.fellowship.app.downloads.DownloadHelper
 import com.fellowship.app.model.BibleApi
+import com.fellowship.app.model.AdminLock
 import com.fellowship.app.model.YouTubeChannelSync
 import com.fellowship.app.update.AutoUpdater
 import kotlinx.coroutines.launch
@@ -44,6 +46,7 @@ private enum class SettingsPanel(val title: String) {
     ROOT("Settings"),
     ACCOUNT("Account"),
     YOUTUBE("YouTube Channel"),
+    ADMIN_LOCK("Admin Lock"),
     APPEARANCE("Appearance"),
     HOME("Home screen"),
     PLAYBACK("Playback"),
@@ -89,7 +92,7 @@ fun SettingsScreen(
             if (activePanel != SettingsPanel.ROOT) {
                 Tap(onClick = { activePanel = SettingsPanel.ROOT }, modifier = Modifier.size(38.dp), shape = CircleShape) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 24.dp)
+                        Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 28.dp)
                     }
                 }
                 Spacer(Modifier.width(6.dp))
@@ -121,10 +124,16 @@ fun SettingsScreen(
                         "Connect channel to pull videos into Library"
                     },
                     SettingsPanel.YOUTUBE
+                ),
+                SettingsEntryItem(
+                    L.drawable.lucide_ic_lock,
+                    "Admin Lock",
+                    if (AdminLock.isEnabled()) "PIN active · Protects uploads & deletes" else "Off · Protect uploads & deletes",
+                    SettingsPanel.ADMIN_LOCK
                 )
             )
             val group2 = listOf(
-                SettingsEntryItem(L.drawable.lucide_ic_house, "Home screen", "Built-in sections and featured devotional card", SettingsPanel.HOME),
+                SettingsEntryItem(R.drawable.ic_home_church, "Home screen", "Built-in sections and featured devotional card", SettingsPanel.HOME),
                 SettingsEntryItem(L.drawable.lucide_ic_palette, "Appearance", "Theme, accent, nav bar, glass & active tab style", SettingsPanel.APPEARANCE)
             )
             val group3 = listOf(
@@ -263,6 +272,151 @@ fun SettingsScreen(
                     }
                 }
                 SettingsPanel.APPEARANCE -> AppearancePanel(settings, onUpdateSettings)
+                SettingsPanel.ADMIN_LOCK -> {
+                    var pinDraft by remember { mutableStateOf("") }
+                    var passDraft by remember { mutableStateOf("") }
+                    var lockEnabled by remember { mutableStateOf(AdminLock.isEnabled()) }
+                    var hasPass by remember { mutableStateOf(AdminLock.hasPassword()) }
+
+                    Section(
+                        title = "Admin PIN",
+                        hint = if (lockEnabled) {
+                            "Active · Required for + Upload, + Add devotion, and deleting content."
+                        } else {
+                            "Set a 4-digit PIN so only admins can upload or delete content."
+                        }
+                    ) {
+                        Field(
+                            value = pinDraft,
+                            onValue = { pinDraft = it.filter(Char::isDigit).take(4) },
+                            placeholder = if (lockEnabled) "Enter new 4-digit PIN" else "Create 4-digit PIN",
+                            leading = L.drawable.lucide_ic_lock,
+                            keyboardType = KeyboardType.NumberPassword
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Ink.monoSelectedBg)
+                                    .clickable {
+                                        if (pinDraft.length == 4) {
+                                            AdminLock.setPin(pinDraft)
+                                            lockEnabled = true
+                                            pinDraft = ""
+                                            Toast.makeText(context, "Admin PIN saved", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Enter exactly 4 digits", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    if (lockEnabled) "Change PIN" else "Enable Lock",
+                                    style = Type.meta.copy(color = Ink.monoSelectedFg, fontWeight = FontWeight.Bold)
+                                )
+                            }
+                            if (lockEnabled) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Ink.surface2).grain()
+                                        .clickable {
+                                            AdminLock.requireAdmin("Enter current PIN to disable Admin Lock") {
+                                                AdminLock.setPin(null)
+                                                lockEnabled = false
+                                                Toast.makeText(context, "Admin Lock disabled", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                                ) {
+                                    Text("Disable", style = Type.meta.copy(color = Ink.danger, fontWeight = FontWeight.SemiBold))
+                                }
+                            }
+                        }
+                    }
+
+                    Section(
+                        title = "Recovery password",
+                        hint = if (hasPass) "Saved (SHA-256 digest) for forgotten PIN recovery." else "Optional backup password if an admin forgets the PIN."
+                    ) {
+                        Field(
+                            value = passDraft,
+                            onValue = { passDraft = it },
+                            placeholder = if (hasPass) "Enter new password (4+ chars)" else "Backup password (4+ chars)",
+                            keyboardType = KeyboardType.Password
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Ink.surface2).grain()
+                                    .clickable {
+                                        if (passDraft.trim().length >= 4) {
+                                            AdminLock.setPassword(passDraft)
+                                            hasPass = true
+                                            passDraft = ""
+                                            Toast.makeText(context, "Recovery password saved", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Use at least 4 characters", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                            ) {
+                                Text("Save password", style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold))
+                            }
+                            if (hasPass) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Ink.surface2).grain()
+                                        .clickable {
+                                            AdminLock.setPassword(null)
+                                            hasPass = false
+                                            Toast.makeText(context, "Recovery password removed", Toast.LENGTH_SHORT).show()
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                                ) {
+                                    Text("Remove", style = Type.meta.copy(color = Ink.muted, fontWeight = FontWeight.SemiBold))
+                                }
+                            }
+                        }
+                    }
+
+                    val timeoutLabels = AdminLock.TIMEOUTS.map { it.second }
+                    val timeoutIdx = AdminLock.TIMEOUTS.indexOfFirst { it.first == AdminLock.timeout }.coerceAtLeast(0)
+                    Section(
+                        title = "Auto-lock timeout",
+                        hint = "How long admin stays unlocked after entering the PIN."
+                    ) {
+                        BarChoices(
+                            options = timeoutLabels,
+                            selectedIndex = timeoutIdx,
+                            onPick = { AdminLock.chooseTimeout(AdminLock.TIMEOUTS[it].first) }
+                        )
+                    }
+
+                    if (lockEnabled && AdminLock.unlocked) {
+                        Section(
+                            title = "Session",
+                            hint = "Admin access is currently unlocked."
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Ink.surface2).grain()
+                                    .clickable {
+                                        AdminLock.relock()
+                                        Toast.makeText(context, "Admin locked", Toast.LENGTH_SHORT).show()
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                            ) {
+                                Text("Lock now", style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold))
+                            }
+                        }
+                    }
+                }
                 SettingsPanel.HOME -> {
                     ToggleSection(
                         title = "Featured this month card",
@@ -271,14 +425,13 @@ fun SettingsScreen(
                     ) { onUpdateSettings(settings.copy(showFeaturedOnHome = it)) }
                 }
                 SettingsPanel.PLAYBACK -> {
-                    var showStreamRes by remember { mutableStateOf(false) }
                     ToggleSection(
                         title = "Data Saver mode",
                         hint = "Caps streaming and downloads to save mobile data.",
                         checked = settings.dataSaver
                     ) { onUpdateSettings(settings.copy(dataSaver = it)) }
 
-                    val saverOpts = listOf("360p", "480p", "720p")
+                    val saverOpts = listOf("144p", "240p", "360p", "480p", "720p")
                     Section(
                         title = "Data Saver resolution",
                         hint = "Maximum quality used when Data Saver is on: ${settings.dataSaverResolution}"
@@ -289,47 +442,29 @@ fun SettingsScreen(
                             onPick = { onUpdateSettings(settings.copy(dataSaverResolution = saverOpts[it])) }
                         )
                     }
+                    val streamOpts = listOf("Auto", "1080p", "720p", "480p", "360p", "240p", "144p")
                     Section(
                         title = "Streaming resolution",
-                        hint = "Current: ${settings.streamingResolution}"
+                        hint = "Preferred playback quality: ${settings.streamingResolution}"
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Ink.surface2).grain()
-                                .clickable { showStreamRes = true }
-                                .padding(horizontal = 16.dp, vertical = 11.dp)
-                        ) {
-                            Text("Choose quality", style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold))
-                        }
-                    }
-                    if (showStreamRes) {
-                        Sheet(
-                            title = "Streaming resolution",
-                            options = listOf("Auto", "1080p", "720p", "480p", "360p").map {
-                                Option(it, it, tag = if (it == "1080p") "HD" else if (it == "Auto") "Best" else null)
-                            },
-                            selected = settings.streamingResolution,
-                            onPick = { onUpdateSettings(settings.copy(streamingResolution = it)) },
-                            onDismiss = { showStreamRes = false }
+                        BarChoices(
+                            options = streamOpts,
+                            selectedIndex = streamOpts.indexOf(settings.streamingResolution).coerceAtLeast(0),
+                            onPick = { onUpdateSettings(settings.copy(streamingResolution = streamOpts[it])) }
                         )
                     }
                 }
                 SettingsPanel.DOWNLOADS -> {
-                    var showDlRes by remember { mutableStateOf(false) }
+                    val dlOpts = listOf("Auto", "1080p", "720p", "480p", "360p", "240p", "144p")
                     Section(
                         title = "Preferred download resolution",
                         hint = if (settings.dataSaver) "Capped by Data Saver: ${settings.dataSaverResolution} (default: ${settings.downloadResolution})" else "Current: ${settings.downloadResolution}"
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Ink.surface2).grain()
-                                .clickable { showDlRes = true }
-                                .padding(horizontal = 16.dp, vertical = 11.dp)
-                        ) {
-                            Text("Choose quality", style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold))
-                        }
+                        BarChoices(
+                            options = dlOpts,
+                            selectedIndex = dlOpts.indexOf(settings.downloadResolution).coerceAtLeast(2),
+                            onPick = { onUpdateSettings(settings.copy(downloadResolution = dlOpts[it])) }
+                        )
                     }
                     ToggleSection(
                         title = "Download on Wi-Fi only",
@@ -352,25 +487,14 @@ fun SettingsScreen(
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Lc(icon = L.drawable.lucide_ic_trash_2, tint = Ink.danger, size = 18.dp)
+                                Lc(icon = L.drawable.lucide_ic_trash_2, tint = Ink.danger, size = 22.dp)
                                 Spacer(Modifier.width(8.dp))
                                 Text("Clear!", style = Type.label.copy(color = Ink.danger, fontWeight = FontWeight.SemiBold))
                             }
                         }
                     }
 
-                    if (showDlRes) {
-                        Sheet(
-                            title = "Download resolution",
-                            options = listOf("1080p", "720p", "480p", "360p", "Audio only").map {
-                                Option(it, it, tag = if (it == "1080p") "HD" else if (it == "Audio only") "Saver" else null)
-                            },
-                            selected = settings.downloadResolution,
-                            onPick = { onUpdateSettings(settings.copy(downloadResolution = it)) },
-                            onDismiss = { showDlRes = false }
-                        )
                     }
-                }
                 SettingsPanel.BIBLE -> {
                     val modes = BibleLangMode.entries
                     var bibleCacheCount by remember { mutableIntStateOf(BibleApi.cachedChapterCount(context)) }
@@ -400,7 +524,7 @@ fun SettingsScreen(
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Lc(icon = L.drawable.lucide_ic_trash_2, tint = Ink.danger, size = 18.dp)
+                                Lc(icon = L.drawable.lucide_ic_trash_2, tint = Ink.danger, size = 22.dp)
                                 Spacer(Modifier.width(8.dp))
                                 Text("Clear cache", style = Type.label.copy(color = Ink.danger, fontWeight = FontWeight.SemiBold))
                             }
@@ -463,7 +587,7 @@ fun SettingsScreen(
             onDismiss = { showAuthSheet = false },
             rail = Ink.accent
         ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Column(modifier = Modifier.padding(vertical = 8.dp)) {
                 Text("Demo Auth — real backend sign-in will plug in here later.", style = Type.meta.copy(color = Ink.faint))
                 Spacer(Modifier.height(14.dp))
                 Field(value = emailInput, onValue = { emailInput = it }, placeholder = "Email address", leading = L.drawable.lucide_ic_user)
@@ -510,14 +634,14 @@ private fun EntryGroupCard(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Lc(icon = item.icon, tint = Ink.text, size = 24.dp)
+                Lc(icon = item.icon, tint = Ink.text, size = 26.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(text = item.title, style = Type.title.copy(fontSize = 16.sp))
                     Spacer(Modifier.height(2.dp))
                     Text(text = item.subtitle, style = Type.meta.copy(color = Ink.faint))
                 }
-                Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.faint, size = 18.dp)
+                Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.muted, size = 23.dp)
             }
             if (idx < items.lastIndex) {
                 HorizontalDivider(

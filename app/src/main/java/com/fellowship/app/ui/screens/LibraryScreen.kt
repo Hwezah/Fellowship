@@ -25,6 +25,7 @@ import com.fellowship.app.downloads.ActiveDownload
 import com.fellowship.app.downloads.DownloadHelper
 import com.fellowship.app.downloads.FinishedDownload
 import com.fellowship.app.downloads.formatBytes
+import com.fellowship.app.model.AdminLock
 import com.fellowship.app.model.MessageItem
 import com.fellowship.app.ui.components.BarChoices
 import com.fellowship.app.ui.components.BottomSheet
@@ -151,17 +152,17 @@ fun LibraryScreen(
                             Spacer(Modifier.width(4.dp))
                             Tap(onClick = { DownloadHelper.togglePause(row.id) }, shape = CircleShape, modifier = Modifier.size(34.dp)) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Lc(if (row.paused) L.drawable.lucide_ic_play else R.drawable.ic_pause_bars, tint = Ink.text, size = 18.dp)
+                                    Lc(if (row.paused) L.drawable.lucide_ic_play else R.drawable.ic_pause_bars, tint = Ink.text, size = 22.dp)
                                 }
                             }
                             Tap(onClick = { activeOptions = row }, shape = CircleShape, modifier = Modifier.size(34.dp)) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Lc(L.drawable.lucide_ic_ellipsis_vertical, tint = Ink.muted, size = 18.dp)
+                                    Lc(L.drawable.lucide_ic_ellipsis_vertical, tint = Ink.muted, size = 22.dp)
                                 }
                             }
                             Tap(onClick = { DownloadHelper.cancel(context, row.id) }, shape = CircleShape, modifier = Modifier.size(34.dp)) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Lc(L.drawable.lucide_ic_x, tint = Ink.muted, size = 18.dp)
+                                    Lc(L.drawable.lucide_ic_x, tint = Ink.muted, size = 22.dp)
                                 }
                             }
                         }
@@ -197,7 +198,7 @@ fun LibraryScreen(
                                     .background(Ink.text.copy(alpha = 0.08f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Lc(icon, tint = Ink.text, size = 18.dp)
+                                Lc(icon, tint = Ink.text, size = 22.dp)
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
@@ -214,7 +215,7 @@ fun LibraryScreen(
                             }
                             Tap(onClick = { finishedOptions = f }, shape = CircleShape, modifier = Modifier.size(34.dp)) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Lc(L.drawable.lucide_ic_ellipsis_vertical, tint = Ink.muted, size = 18.dp)
+                                    Lc(L.drawable.lucide_ic_ellipsis_vertical, tint = Ink.muted, size = 22.dp)
                                 }
                             }
                         }
@@ -345,7 +346,7 @@ fun LibraryScreen(
                                     Lc(
                                         icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
                                         tint = if (saved) Ink.download else Ink.text,
-                                        size = 21.dp
+                                        size = 26.dp
                                     )
                                 }
                             }
@@ -441,7 +442,7 @@ fun LibraryScreen(
                                             Lc(
                                                 icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
                                                 tint = if (saved) Ink.download else Ink.text,
-                                                size = 19.dp
+                                                size = 24.dp
                                             )
                                         }
                                     }
@@ -482,6 +483,7 @@ fun LibraryScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     SheetAction(
+                        horizontalPadding = 0.dp,
                         label = "Play message",
                         icon = L.drawable.lucide_ic_play,
                         onClick = {
@@ -495,6 +497,7 @@ fun LibraryScreen(
                         }
                     )
                     SheetAction(
+                        horizontalPadding = 0.dp,
                         label = "Expand full screen",
                         icon = L.drawable.lucide_ic_maximize,
                         onClick = {
@@ -503,6 +506,7 @@ fun LibraryScreen(
                         }
                     )
                     SheetAction(
+                        horizontalPadding = 0.dp,
                         label = "Download offline",
                         icon = R.drawable.ic_download,
                         onClick = {
@@ -515,7 +519,7 @@ fun LibraryScreen(
         }
 
         activeOptions?.let { row ->
-            BottomSheet(title = row.title, onDismiss = { activeOptions = null }) {
+            BottomSheet(title = row.title, onDismiss = { activeOptions = null }, contentPadding = 0.dp) {
                 SheetAction(
                     label = if (row.paused) "Resume download" else "Pause download",
                     icon = if (row.paused) L.drawable.lucide_ic_play else R.drawable.ic_pause_bars,
@@ -531,10 +535,32 @@ fun LibraryScreen(
         }
 
         finishedOptions?.let { f ->
-            BottomSheet(title = f.name, onDismiss = { finishedOptions = null }) {
+            val isMedia = f.ext.lowercase() in setOf("mp4", "mkv", "webm", "mp3", "m4a")
+            BottomSheet(title = f.name, onDismiss = { finishedOptions = null }, contentPadding = 0.dp) {
+                if (isMedia) {
+                    SheetAction(
+                        label = "Play in Fellowship",
+                        hint = "Internal player",
+                        icon = L.drawable.lucide_ic_play,
+                        onClick = {
+                            fullscreenItem = MessageItem(
+                                id = "local_${f.file.absolutePath.hashCode()}",
+                                title = f.name,
+                                speaker = "Downloaded offline",
+                                date = "Downloads/Fellowship",
+                                duration = f.ext,
+                                thumbnailRes = com.fellowship.app.R.drawable.thumb_grace,
+                                description = "Playing from local storage (${f.file.name}).",
+                                videoUrl = f.file.toURI().toString()
+                            )
+                            finishedOptions = null
+                        }
+                    )
+                }
                 SheetAction(
-                    label = "Open file",
-                    icon = L.drawable.lucide_ic_play,
+                    label = if (isMedia) "Open with external player" else "Open file",
+                    hint = if (isMedia) "Choose VLC, Samsung Video, etc." else null,
+                    icon = L.drawable.lucide_ic_maximize,
                     onClick = { DownloadHelper.openFinished(context, f); finishedOptions = null }
                 )
                 SheetAction(
@@ -546,7 +572,7 @@ fun LibraryScreen(
                     label = "Delete file",
                     icon = L.drawable.lucide_ic_trash_2,
                     tint = Ink.danger,
-                    onClick = { DownloadHelper.deleteFinished(context, f.file); finishedOptions = null }
+                    onClick = { AdminLock.requireAdmin("Enter admin PIN to delete this file") { DownloadHelper.deleteFinished(context, f.file); finishedOptions = null } }
                 )
             }
         }
@@ -590,7 +616,7 @@ private fun DownloadBulkBtn(label: String, icon: Int, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Lc(icon, tint = Ink.text, size = 14.dp)
+            Lc(icon, tint = Ink.text, size = 18.dp)
             Text(label, style = Type.meta.copy(color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Medium))
         }
     }

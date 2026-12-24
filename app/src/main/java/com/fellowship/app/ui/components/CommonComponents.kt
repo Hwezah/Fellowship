@@ -12,6 +12,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -169,7 +171,7 @@ fun BareInput(
                             .width(2.dp)
                             .height(20.dp)
                             .graphicsLayer { alpha = cursorAlpha }
-                            .background(Ink.text)
+                            .background(Ink.download)
                     )
                 }
                 Text(
@@ -190,7 +192,7 @@ fun BareInput(
                 lineHeight = 22.sp,
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
             ),
-            cursorBrush = SolidColor(Ink.text),
+            cursorBrush = SolidColor(Ink.download),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
             keyboardActions = KeyboardActions(onAny = { onSubmit() }),
             modifier = Modifier
@@ -211,7 +213,7 @@ private fun watchHubFieldBg(): Color = when {
 }
 
 /**
- * Exact WatchHub Field: 42.dp default for regular inputs; 58.dp full pill with 18.dp padding for search.
+ * Fellowship Field: 48.dp default (matches red Continue button); 58.dp full pill for search.
  */
 @Composable
 fun Field(
@@ -220,7 +222,7 @@ fun Field(
     placeholder: String,
     modifier: Modifier = Modifier,
     @DrawableRes leading: Int? = null,
-    height: Dp = 42.dp,
+    height: Dp = 48.dp,
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Done,
     onSubmit: () -> Unit = {}
@@ -239,8 +241,8 @@ fun Field(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (leading != null) {
-            Lc(icon = leading, tint = Ink.faint, size = 18.dp)
-            Spacer(Modifier.width(10.dp))
+            Lc(icon = leading, tint = Ink.faint, size = if (isSearch) 25.dp else 18.dp)
+            Spacer(Modifier.width(if (isSearch) 12.dp else 10.dp))
         }
         BareInput(
             value = value,
@@ -254,7 +256,7 @@ fun Field(
         if (value.isNotEmpty()) {
             Tap(onClick = { onValue("") }, shape = CircleShape, modifier = Modifier.size(28.dp)) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Lc(icon = L.drawable.lucide_ic_x, tint = Ink.muted, size = 16.dp)
+                    Lc(icon = L.drawable.lucide_ic_x, tint = Ink.muted, size = 20.dp)
                 }
             }
         }
@@ -281,8 +283,8 @@ fun SearchPill(
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Lc(icon = R.drawable.ic_search_thin, tint = Ink.faint, size = 20.dp)
-        Spacer(Modifier.width(10.dp))
+        Lc(icon = R.drawable.ic_search_thin, tint = Ink.faint, size = 25.dp)
+        Spacer(Modifier.width(12.dp))
         BareInput(
             value = value,
             onValue = onValue,
@@ -293,7 +295,7 @@ fun SearchPill(
         if (value.isNotEmpty()) {
             Tap(onClick = { onValue("") }, shape = CircleShape, modifier = Modifier.size(28.dp)) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Lc(icon = L.drawable.lucide_ic_x, tint = Ink.muted, size = 16.dp)
+                    Lc(icon = L.drawable.lucide_ic_x, tint = Ink.muted, size = 20.dp)
                 }
             }
         }
@@ -310,10 +312,15 @@ fun BarChoices(
     onPick: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scroll = options.size > 5
     Row(
-        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = if (scroll) {
+            modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp)
+        } else {
+            modifier.fillMaxWidth().padding(vertical = 4.dp)
+        },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = if (scroll) Arrangement.spacedBy(8.dp) else Arrangement.SpaceBetween
     ) {
         options.forEachIndexed { idx, label ->
             val on = idx == selectedIndex
@@ -448,7 +455,7 @@ fun UpdateBanner(
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Lc(icon = R.drawable.ic_download, tint = if (isReady) Ink.download else Ink.text, size = 18.dp)
+        Lc(icon = R.drawable.ic_download, tint = if (isReady) Ink.download else Ink.text, size = 23.dp)
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -491,7 +498,7 @@ fun UpdateBanner(
         }
         Tap(onClick = onDismiss, shape = CircleShape, modifier = Modifier.size(28.dp)) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Lc(icon = L.drawable.lucide_ic_x, tint = Ink.muted, size = 15.dp)
+                Lc(icon = L.drawable.lucide_ic_x, tint = Ink.muted, size = 19.dp)
             }
         }
     }
@@ -649,7 +656,7 @@ fun FellowshipBottomNav(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NavIconSlot(activeHome, L.drawable.lucide_ic_house, Color.Transparent, activeTint, false, big = true) { onSelectTab(NavTab.HOME) }
+                    NavIconSlot(activeHome, R.drawable.ic_home_church, Color.Transparent, activeTint, false, big = true) { onSelectTab(NavTab.HOME) }
                     NavIconSlot(activeLib, L.drawable.lucide_ic_library, Color.Transparent, activeTint, false, big = true) { onSelectTab(NavTab.LIBRARY) }
                     NavPlusButton(onOpenUpload, size = 44.dp)
                     NavIconSlot(activeBible, R.drawable.ic_bible_flat, Color.Transparent, activeTint, false, big = true) { onSelectTab(NavTab.BIBLE) }
@@ -662,13 +669,13 @@ fun FellowshipBottomNav(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(barFace)
-                    .then(if (!isGlass) Modifier.grain() else Modifier)
+                    .then(if (!isGlass) Modifier.grain(force = true) else Modifier)
                     .navigationBarsPadding()
                     .height(60.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                NavIconSlot(activeHome, L.drawable.lucide_ic_house, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.HOME) }
+                NavIconSlot(activeHome, R.drawable.ic_home_church, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.HOME) }
                 NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.LIBRARY) }
                 NavPlusButton(onOpenUpload, size = 44.dp)
                 NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.BIBLE) }
@@ -684,12 +691,12 @@ fun FellowshipBottomNav(
                     .height(66.dp)
                     .clip(RoundedCornerShape(50))
                     .background(barFace)
-                    .then(if (!isGlass) Modifier.grain() else Modifier)
+                    .then(if (!isGlass) Modifier.grain(force = true) else Modifier)
                     .padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                NavIconSlot(activeHome, L.drawable.lucide_ic_house, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.HOME) }
+                NavIconSlot(activeHome, R.drawable.ic_home_church, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.HOME) }
                 NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.LIBRARY) }
                 NavPlusButton(onOpenUpload, size = 46.dp)
                 NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.BIBLE) }
@@ -699,7 +706,7 @@ fun FellowshipBottomNav(
         else -> {
             // Exact WatchHub Split Pill (no shadow halo, borderless)
             val barHeight = 66.dp
-            val settingsMonoBg = if (isSettingsOpen && activeStyle == NavActiveStyle.MONO) activeFill else barFace
+            val settingsMonoBg = barFace
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -714,12 +721,12 @@ fun FellowshipBottomNav(
                         .height(barHeight)
                         .clip(RoundedCornerShape(50))
                         .background(barFace)
-                        .then(if (!isGlass) Modifier.grain() else Modifier)
+                        .then(if (!isGlass) Modifier.grain(force = true) else Modifier)
                         .padding(horizontal = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NavIconSlot(activeHome, L.drawable.lucide_ic_house, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.HOME) }
+                    NavIconSlot(activeHome, R.drawable.ic_home_church, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.HOME) }
                     NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.LIBRARY) }
                     NavPlusButton(onOpenUpload, size = 46.dp)
                     NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.BIBLE) }
@@ -729,7 +736,7 @@ fun FellowshipBottomNav(
                         .size(barHeight)
                         .clip(CircleShape)
                         .background(settingsMonoBg)
-                        .then(if (!isGlass && !isSettingsOpen) Modifier.grain() else Modifier),
+                        .then(if (!isGlass) Modifier.grain(force = true) else Modifier),
                     contentAlignment = Alignment.Center
                 ) {
                     ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
@@ -758,7 +765,7 @@ private fun NavIconSlot(
                 .height(if (big) 48.dp else 42.dp)
                 .clip(RoundedCornerShape(50))
                 .background(bg)
-                .then(if (selected && grainOnActive) Modifier.grain() else Modifier),
+                .then(if (selected && grainOnActive) Modifier.grain(force = true) else Modifier),
             contentAlignment = Alignment.Center
         ) {
             Lc(icon = icon, tint = tint, size = if (big) 32.dp else 22.dp)

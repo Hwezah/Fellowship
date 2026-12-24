@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -187,19 +188,19 @@ fun BibleScreen(
                     ) {
                         Row(
                             modifier = Modifier
-                                .height(42.dp)
+                                .height(50.dp)
                                 .background(Ink.surface2).grain()
-                                .padding(horizontal = 14.dp),
+                                .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
                                 text = "${if (langMode == BibleLangMode.LUGANDA) activeBook.luganda else activeBook.english} $activeChapter",
-                                style = Type.label.copy(color = Ink.text, fontWeight = FontWeight.SemiBold),
+                                style = Type.label.copy(color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Lc(icon = L.drawable.lucide_ic_chevron_down, tint = Ink.muted, size = 16.dp)
+                            Lc(icon = L.drawable.lucide_ic_chevron_down, tint = Ink.text, size = 23.dp)
                         }
                     }
 
@@ -213,9 +214,9 @@ fun BibleScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .height(42.dp)
+                                .height(50.dp)
                                 .background(Ink.surface).grain()
-                                .padding(horizontal = 12.dp),
+                                .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -224,26 +225,33 @@ fun BibleScreen(
                                     BibleLangMode.LUGANDA -> "LG"
                                     BibleLangMode.BOTH -> "EN·LG"
                                 },
-                                style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold)
+                                style = Type.label.copy(color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             )
                         }
                     }
 
                     Spacer(Modifier.weight(1f))
 
-                    // Text size (Aa)
-                    Tap(onClick = { showTextSettings = true }, shape = CircleShape) {
+                    // Books pill (formerly Aa) — opens full 66-book picker directly
+                    Tap(
+                        onClick = {
+                            pickerBook = null
+                            showPickerSheet = true
+                        },
+                        shape = RoundedCornerShape(50)
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
-                                .background(Ink.surface).grain(),
+                                .height(50.dp)
+                                .background(Ink.surface).grain()
+                                .padding(horizontal = 16.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("Aa", style = Type.label.copy(color = Ink.text, fontSize = 14.sp))
+                            Text("Books", style = Type.label.copy(color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.Bold))
                         }
                     }
 
-                    // Browse / Books / Search button
+                    // Browse / Search button
                     Tap(
                         onClick = {
                             browseTab = BrowseTab.BOOKS
@@ -253,11 +261,11 @@ fun BibleScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(50.dp)
                                 .background(Ink.surface).grain(),
                             contentAlignment = Alignment.Center
                         ) {
-                            Lc(icon = L.drawable.lucide_ic_search, tint = Ink.text, size = 18.dp)
+                            Lc(icon = L.drawable.lucide_ic_search, tint = Ink.text, size = 26.dp)
                         }
                     }
                 }
@@ -381,7 +389,7 @@ fun BibleScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 16.dp)
+                                    Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 21.dp)
                                     Text(
                                         text = if (activeChapter > 1) "Ch ${activeChapter - 1}" else "Prev book",
                                         style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold)
@@ -416,7 +424,7 @@ fun BibleScreen(
                                         text = if (activeChapter < activeBook.chapters) "Ch ${activeChapter + 1}" else "Next book",
                                         style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold)
                                     )
-                                    Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.text, size = 16.dp)
+                                    Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.text, size = 21.dp)
                                 }
                             }
                         }
@@ -473,7 +481,7 @@ fun BibleScreen(
                                     text = "${activeBook.abbr} $activeChapter",
                                     style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold)
                                 )
-                                Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.text, size = 15.dp)
+                                Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.text, size = 20.dp)
                             }
                         }
                     }
@@ -546,7 +554,7 @@ fun BibleScreen(
                                             .background(Ink.monoSelectedBg),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.monoSelectedFg, size = 18.dp)
+                                        Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.monoSelectedFg, size = 23.dp)
                                     }
                                 }
                             }
@@ -667,7 +675,7 @@ fun BibleScreen(
                                     }
                                     Text(text = "${book.chapters} ch", style = Type.meta.copy(color = Ink.faint))
                                     Spacer(Modifier.width(6.dp))
-                                    Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.faint, size = 16.dp)
+                                    Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.muted, size = 21.dp)
                                 }
                             }
                         }
@@ -765,7 +773,7 @@ fun BibleScreen(
                                             Text("OPEN SCRIPTURE", style = Type.overline.copy(color = Ink.monoSelectedFg.copy(alpha = 0.7f), fontSize = 10.sp))
                                             Text(label, style = Type.title.copy(color = Ink.monoSelectedFg, fontSize = 16.sp))
                                         }
-                                        Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.monoSelectedFg, size = 18.dp)
+                                        Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.monoSelectedFg, size = 23.dp)
                                     }
                                 }
                             }
@@ -819,7 +827,11 @@ fun BibleScreen(
                 showPickerSheet = false
                 pickerBook = null
             },
-            onSelectChapter = { bookId, ch -> openChapter(bookId, ch) }
+            onSelectChapter = { bookId, ch -> openChapter(bookId, ch) },
+            onOpenTextSettings = {
+                showPickerSheet = false
+                showTextSettings = true
+            }
         )
     }
 
@@ -850,7 +862,7 @@ fun BibleScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .height(50.dp)
                                 .background(Ink.surface2).grain(),
                             contentAlignment = Alignment.Center
                         ) {
@@ -868,7 +880,7 @@ fun BibleScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .height(50.dp)
                                 .background(Ink.surface).grain(),
                             contentAlignment = Alignment.Center
                         ) {
@@ -886,7 +898,7 @@ fun BibleScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .height(50.dp)
                                 .background(Ink.surface2).grain(),
                             contentAlignment = Alignment.Center
                         ) {
@@ -993,7 +1005,7 @@ fun BibleScreen(
                 Text("HIGHLIGHT", style = Type.overline.copy(fontSize = 10.sp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     HighlightColor.entries.forEach { hc ->
@@ -1009,7 +1021,7 @@ fun BibleScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             if (selected) {
-                                Lc(icon = L.drawable.lucide_ic_check, tint = Color.Black, size = 18.dp)
+                                Lc(icon = L.drawable.lucide_ic_check, tint = Color.Black, size = 22.dp)
                             }
                         }
                     }
@@ -1141,9 +1153,9 @@ private fun ReaderVerseRow(
                     style = Type.meta.copy(
                         color = Ink.accent,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
+                        fontSize = 17.sp
                     ),
-                    modifier = Modifier.padding(top = 3.dp, end = 6.dp)
+                    modifier = Modifier.padding(top = 1.dp, end = 9.dp)
                 )
                 Text(
                     text = verse.english,
@@ -1174,7 +1186,7 @@ private fun ReaderVerseRow(
                     fontSize = (fontSizeSp - 1f).coerceAtLeast(13f).sp,
                     lineHeight = (fontSizeSp * 1.42f).sp
                 ),
-                modifier = Modifier.padding(start = 18.dp)
+                modifier = Modifier.padding(start = 25.dp)
             )
         } else if (langMode == BibleLangMode.LUGANDA) {
             Row(verticalAlignment = Alignment.Top) {
@@ -1183,9 +1195,9 @@ private fun ReaderVerseRow(
                     style = Type.meta.copy(
                         color = Ink.accent,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
+                        fontSize = 17.sp
                     ),
-                    modifier = Modifier.padding(top = 3.dp, end = 6.dp)
+                    modifier = Modifier.padding(top = 1.dp, end = 9.dp)
                 )
                 Text(
                     text = verse.luganda,
@@ -1218,7 +1230,7 @@ private fun ReaderVerseRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Lc(icon = L.drawable.lucide_ic_pencil, tint = Ink.accent, size = 12.dp)
+                Lc(icon = L.drawable.lucide_ic_pencil, tint = Ink.accent, size = 16.dp)
                 Text(
                     text = note,
                     style = Type.meta.copy(color = Ink.text, fontStyle = FontStyle.Italic),
@@ -1258,7 +1270,7 @@ private fun SearchVerseCard(
                 text = verse.reference(langMode),
                 style = Type.overline.copy(color = Ink.accent, fontSize = 11.sp)
             )
-            Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.faint, size = 15.dp)
+            Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.muted, size = 20.dp)
         }
         if (langMode == BibleLangMode.BOTH || langMode == BibleLangMode.ENGLISH) {
             Spacer(Modifier.height(7.dp))
@@ -1295,24 +1307,27 @@ private fun VerseActionButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Tap(onClick = onClick, shape = RoundedCornerShape(12.dp), modifier = modifier) {
+    val shape = RoundedCornerShape(50)
+    val outlineColor = if (active) Ink.accent else Ink.text.copy(alpha = 0.30f)
+    val contentColor = if (active) Ink.accent else Ink.text
+    Tap(onClick = onClick, shape = shape, modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (active) Ink.monoSelectedBg else Ink.surface2)
-                .padding(vertical = 11.dp),
+                .border(1.dp, outlineColor, shape)
+                .padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Lc(
                 icon = icon,
-                tint = if (active) Ink.monoSelectedFg else Ink.text,
-                size = 17.dp
+                tint = contentColor,
+                size = 18.dp
             )
             Text(
                 text = label,
                 style = Type.meta.copy(
-                    color = if (active) Ink.monoSelectedFg else Ink.text,
+                    color = contentColor,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -1327,7 +1342,8 @@ private fun BookChapterPickerSheet(
     activeBookId: String,
     activeChapter: Int,
     onDismiss: () -> Unit,
-    onSelectChapter: (String, Int) -> Unit
+    onSelectChapter: (String, Int) -> Unit,
+    onOpenTextSettings: () -> Unit
 ) {
     var selectedBook by remember { mutableStateOf(initialBook) }
     var search by remember { mutableStateOf("") }
@@ -1346,21 +1362,54 @@ private fun BookChapterPickerSheet(
                             .background(Ink.surface2).grain(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 18.dp)
+                        Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 23.dp)
                     }
                 }
             }
         } else null,
+        trailing = {
+            Tap(onClick = onOpenTextSettings, shape = CircleShape) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(Ink.surface2).grain(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Aa", style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.Bold))
+                }
+            }
+        },
         onDismiss = onDismiss
     ) {
         val currentBook = selectedBook
         if (currentBook != null) {
             val bundledChapters = remember(currentBook.id) { BibleData.availableChaptersForBook(currentBook.id) }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "${currentBook.chapters} chapters · Dot indicates bundled bilingual passage",
-                    style = Type.meta
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "${currentBook.chapters} chapters",
+                        style = Type.meta
+                    )
+                    Tap(onClick = { selectedBook = null }, shape = RoundedCornerShape(50)) {
+                        Row(
+                            modifier = Modifier
+                                .background(Ink.surface2).grain()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 19.dp)
+                            Text(
+                                text = "Browse All 66 Books",
+                                style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold)
+                            )
+                        }
+                    }
+                }
                 val rows = (1..currentBook.chapters).chunked(5)
                 rows.forEach { row ->
                     Row(
@@ -1372,7 +1421,7 @@ private fun BookChapterPickerSheet(
                             val hasContent = ch in bundledChapters
                             Tap(
                                 onClick = { onSelectChapter(currentBook.id, ch) },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(50),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Box(

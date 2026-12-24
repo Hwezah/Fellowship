@@ -6,6 +6,8 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.view.Surface
 import android.view.TextureView
+import android.widget.Toast
+import com.fellowship.app.ui.theme.SettingsStore
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -21,6 +23,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,6 +38,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -147,6 +151,11 @@ fun InlineMessagePlayer(
     var visible by remember(item.id) { mutableStateOf(true) }
     var seekFlash by remember(item.id) { mutableIntStateOf(0) }
     var mediaPlayer by remember(item.id) { mutableStateOf<MediaPlayer?>(null) }
+    val appSettings = remember(context) { SettingsStore.load(context) }
+    var activeQuality by remember(item.id) {
+        mutableStateOf(if (appSettings.dataSaver) appSettings.dataSaverResolution else appSettings.streamingResolution)
+    }
+    var showQualitySheet by remember(item.id) { mutableStateOf(false) }
 
     fun pauseSelf() {
         playing = false
@@ -330,17 +339,46 @@ fun InlineMessagePlayer(
         }
 
         // Top-right expand/minimize button (exact YouTube frame icon: plain white, no circle badge)
-        Tap(
-            onClick = expandToFull,
-            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
-            shape = CircleShape
+        Row(
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Lc(
-                icon = if (fullscreen) L.drawable.lucide_ic_minimize else L.drawable.lucide_ic_maximize,
-                modifier = Modifier.padding(10.dp),
-                tint = Color.White,
-                size = 20.dp
-            )
+            Tap(
+                onClick = {
+                    showQualitySheet = true
+                    shownAt = System.currentTimeMillis()
+                    visible = true
+                },
+                shape = RoundedCornerShape(50)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = activeQuality,
+                        style = Type.meta.copy(
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                }
+            }
+            Tap(
+                onClick = expandToFull,
+                shape = CircleShape
+            ) {
+                Lc(
+                    icon = if (fullscreen) L.drawable.lucide_ic_minimize else L.drawable.lucide_ic_maximize,
+                    modifier = Modifier.padding(8.dp),
+                    tint = Color.White,
+                    size = 24.dp
+                )
+            }
         }
 
         // Center DancingDots while loading/buffering
@@ -401,6 +439,33 @@ fun InlineMessagePlayer(
                 }
             }
         }
+    }
+
+    if (showQualitySheet) {
+        val qualities = listOf("Auto", "1080p", "720p", "480p", "360p", "240p", "144p")
+        Sheet(
+            title = "Video quality",
+            options = qualities.map { q ->
+                Option(
+                    value = q,
+                    label = q,
+                    tag = when (q) {
+                        "Auto" -> "Best"
+                        "1080p" -> "HD"
+                        "144p", "240p" -> "Low data"
+                        else -> null
+                    }
+                )
+            },
+            selected = activeQuality,
+            onPick = { picked ->
+                activeQuality = picked
+                val updated = appSettings.copy(streamingResolution = picked)
+                SettingsStore.save(context, updated)
+                Toast.makeText(context, "Playback quality set to $picked", Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { showQualitySheet = false }
+        )
     }
 }
 

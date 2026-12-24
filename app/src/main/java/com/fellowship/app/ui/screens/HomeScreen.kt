@@ -5,6 +5,13 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
@@ -30,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.R as L
 import com.fellowship.app.R
+import com.fellowship.app.model.AdminLock
 import com.fellowship.app.model.DevotionItem
 import com.fellowship.app.model.DevotionStore
 import com.fellowship.app.model.DevotionType
@@ -59,6 +68,7 @@ fun HomeScreen(
     val devotionStore = remember(context) { DevotionStore(context) }
     var devotions by remember { mutableStateOf(devotionStore.load()) }
     var showAddDevotion by remember { mutableStateOf(false) }
+    var showAboutChurch by remember { mutableStateOf(false) }
     var readingDevotion by remember { mutableStateOf<DevotionItem?>(null) }
 
     var playingLatestInline by remember { mutableStateOf(false) }
@@ -73,7 +83,84 @@ fun HomeScreen(
                 .padding(horizontal = 16.dp)
         ) {
             Spacer(Modifier.height(14.dp))
-            Text(text = "Welcome", style = Type.hero)
+            val aboutArrowRotation by animateFloatAsState(
+                targetValue = if (showAboutChurch) 180f else 0f,
+                animationSpec = tween(220),
+                label = "aboutArrow"
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(text = "Welcome", style = Type.hero)
+                Tap(
+                    onClick = { showAboutChurch = !showAboutChurch },
+                    shape = CircleShape,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Lc(
+                            icon = L.drawable.lucide_ic_chevron_down,
+                            tint = Ink.text,
+                            size = 28.dp,
+                            modifier = Modifier.rotate(aboutArrowRotation)
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = showAboutChurch,
+                enter = expandVertically(tween(240)) + fadeIn(tween(220)),
+                exit = shrinkVertically(tween(200)) + fadeOut(tween(180))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Ink.surface).grain()
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "ABOUT THE FELLOWSHIP",
+                            style = Type.overline.copy(color = Ink.accent, fontSize = 10.sp)
+                        )
+                        Text(
+                            text = "Jehova Ezer",
+                            style = Type.display.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        )
+                        Text(
+                            text = "A home-based Fellowship holding in Magere Seeta. Come fellowship with us.",
+                            style = Type.body.copy(color = Ink.muted, fontSize = 14.sp, lineHeight = 20.sp)
+                        )
+                    }
+                    Text(
+                        text = "PROGRAMMES",
+                        style = Type.overline.copy(color = Ink.accent, fontSize = 10.sp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ChurchProgrammeRow(
+                            title = "Sunday Service",
+                            detail = "Main Church Fellowship",
+                            time = "10:00 AM – 1:00 PM"
+                        )
+                        ChurchProgrammeRow(
+                            title = "Bible Studies",
+                            detail = "Tuesday",
+                            time = "6:00 PM – 8:00 PM"
+                        )
+                        ChurchProgrammeRow(
+                            title = "Outreach",
+                            detail = "Buyinja",
+                            time = "Saturday"
+                        )
+                    }
+                }
+            }
 
             Spacer(Modifier.height(18.dp))
 
@@ -139,7 +226,7 @@ fun HomeScreen(
                         Lc(
                             icon = if (isLatestDownloaded) L.drawable.lucide_ic_check else R.drawable.ic_download,
                             tint = if (isLatestDownloaded) Ink.download else Ink.text,
-                            size = 21.dp
+                            size = 26.dp
                         )
                     }
                 }
@@ -158,22 +245,23 @@ fun HomeScreen(
                     Text(text = "Daily video & text encouragement", style = Type.meta)
                 }
                 Tap(
-                    onClick = { showAddDevotion = true },
+                    onClick = { AdminLock.requireAdmin("Enter admin PIN to add a devotion") { showAddDevotion = true } },
                     shape = RoundedCornerShape(50)
                 ) {
                     Row(
                         modifier = Modifier
                             .background(Ink.monoSelectedBg)
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Lc(icon = L.drawable.lucide_ic_plus, tint = Ink.monoSelectedFg, size = 15.dp)
+                        Lc(icon = L.drawable.lucide_ic_plus, tint = Ink.monoSelectedFg, size = 20.dp)
                         Text(
                             text = "Add",
-                            style = Type.meta.copy(
+                            style = Type.label.copy(
                                 color = Ink.monoSelectedFg,
-                                fontWeight = FontWeight.SemiBold
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         )
                     }
@@ -256,7 +344,7 @@ fun HomeScreen(
                                 modifier = Modifier.size(34.dp)
                             ) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Lc(icon = L.drawable.lucide_ic_ellipsis_vertical, tint = Ink.muted, size = 18.dp)
+                                    Lc(icon = L.drawable.lucide_ic_ellipsis_vertical, tint = Ink.muted, size = 22.dp)
                                 }
                             }
                         }
@@ -293,7 +381,7 @@ fun HomeScreen(
                                 style = Type.overline.copy(color = Ink.accent, fontSize = 10.sp),
                                 modifier = Modifier.weight(1f)
                             )
-                            Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.faint, size = 15.dp)
+                            Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.muted, size = 24.dp)
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(
@@ -507,6 +595,7 @@ fun HomeScreen(
                 Spacer(Modifier.height(6.dp))
                 SheetAction(
                     label = "Copy text",
+                    horizontalPadding = 0.dp,
                     icon = L.drawable.lucide_ic_copy,
                     onClick = {
                         val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -517,6 +606,7 @@ fun HomeScreen(
                 )
                 SheetAction(
                     label = "Share",
+                    horizontalPadding = 0.dp,
                     icon = L.drawable.lucide_ic_share_2,
                     onClick = {
                         val shareText = "${dev.title}${if (dev.scriptureRef.isNotBlank()) " (${dev.scriptureRef})" else ""}\n\n${dev.body}".trim()
@@ -529,16 +619,51 @@ fun HomeScreen(
                 )
                 SheetAction(
                     label = "Delete devotion",
+                    horizontalPadding = 0.dp,
                     icon = L.drawable.lucide_ic_trash_2,
                     tint = Ink.danger,
                     onClick = {
-                        devotions = devotionStore.delete(dev.id)
-                        if (playingDevotionId == dev.id) playingDevotionId = null
-                        readingDevotion = null
-                        Toast.makeText(context, "Devotion removed", Toast.LENGTH_SHORT).show()
+                        AdminLock.requireAdmin("Enter admin PIN to delete this devotion") {
+                            devotions = devotionStore.delete(dev.id)
+                            if (playingDevotionId == dev.id) playingDevotionId = null
+                            readingDevotion = null
+                            Toast.makeText(context, "Devotion removed", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ChurchProgrammeRow(
+    title: String,
+    detail: String,
+    time: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Ink.surface2).grain()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = Type.label.copy(color = Ink.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            )
+            Text(
+                text = detail,
+                style = Type.meta.copy(color = Ink.muted, fontSize = 12.sp)
+            )
+        }
+        Text(
+            text = time,
+            style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+        )
     }
 }

@@ -14,22 +14,51 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.fellowship.app.ui.components.Lc
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
+import android.graphics.Color as AndroidColor
+import android.view.WindowManager
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.fellowship.app.downloads.DownloadHelper
 import com.fellowship.app.downloads.MediaFormat
+import com.fellowship.app.model.AdminLock
+import com.fellowship.app.model.AdminLockSheet
 import com.fellowship.app.model.MessageItem
 import com.fellowship.app.model.LocalUploadsStore
 import com.fellowship.app.model.YouTubeChannelSync
@@ -64,6 +93,8 @@ class MainActivity : ComponentActivity() {
             prevHandler?.uncaughtException(thread, throwable)
         }
         super.onCreate(savedInstanceState)
+        applyImmersiveFullscreen()
+        AdminLock.init(this)
 
         if (crashFile.exists()) {
             val report = runCatching { crashFile.readText() }.getOrDefault("Unable to read crash log.")
@@ -90,6 +121,30 @@ class MainActivity : ComponentActivity() {
             runCatching { crashFile.writeText(report) }
             showCrashView(report, crashFile)
         }
+    }
+
+    private fun applyImmersiveFullscreen() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = AndroidColor.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = AndroidColor.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersiveFullscreen()
     }
 
     private fun showCrashView(report: String, crashFile: File) {
@@ -156,6 +211,11 @@ private fun FellowshipApp(
     var isSettingsOpen by remember { mutableStateOf(false) }
     var activeMessage by remember { mutableStateOf(messages.first()) }
     var showUploadSheet by remember { mutableStateOf(false) }
+    var showEntrySplash by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(2600L)
+        showEntrySplash = false
+    }
     var actionMessage by remember { mutableStateOf<MessageItem?>(null) }
     var downloadedIds by remember { mutableStateOf(DownloadHelper.getDownloadedIds(context)) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
@@ -171,6 +231,7 @@ private fun FellowshipApp(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) { AdminLock.backgrounded() }
             if (event == Lifecycle.Event.ON_RESUME) {
                 scope.launch {
                     val fresh = AutoUpdater.checkForUpdate(context)
@@ -277,6 +338,7 @@ private fun FellowshipApp(
         Modifier.fillMaxSize().ambientBg(settings.bgGradient).grain()
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = Ink.bg,
         bottomBar = {
@@ -289,7 +351,7 @@ private fun FellowshipApp(
                         isSettingsOpen = false
                         selectedTab = it
                     },
-                    onOpenUpload = { showUploadSheet = true },
+                    onOpenUpload = { AdminLock.requireAdmin("Enter admin PIN to upload content") { showUploadSheet = true } },
                     onToggleSettings = { isSettingsOpen = !isSettingsOpen }
                 )
             }
@@ -389,11 +451,23 @@ private fun FellowshipApp(
         }
     }
 
+    AnimatedVisibility(
+        visible = showEntrySplash,
+        exit = fadeOut(tween(450))
+    ) {
+        JehovaEzerEntrySplash(
+            bgGradient = settings.bgGradient,
+            onSkip = { showEntrySplash = false }
+        )
+    }
+    }
+
     val sheetItem = actionMessage
     if (sheetItem != null) {
         BottomSheet(
             title = sheetItem.title,
-            onDismiss = { actionMessage = null }
+            onDismiss = { actionMessage = null },
+            contentPadding = 0.dp
         ) {
             MediaFormat.entries.forEach { fmt ->
                 SheetAction(
@@ -442,5 +516,101 @@ private fun FellowshipApp(
                 Toast.makeText(context, "Saved YouTube source: $acct", Toast.LENGTH_SHORT).show()
             }
         )
+    }
+
+    AdminLockSheet()
+}
+
+@Composable
+private fun JehovaEzerEntrySplash(
+    bgGradient: String,
+    onSkip: () -> Unit
+) {
+    val title = "Jehova Ezer"
+    val emblemScale = remember { Animatable(1.45f) }
+    val emblemAlpha = remember { Animatable(0f) }
+    val subAlpha = remember { Animatable(0f) }
+    val subOffsetY = remember { Animatable(18f) }
+
+    LaunchedEffect(Unit) {
+        launch { emblemAlpha.animateTo(1f, tween(380)) }
+        launch { emblemScale.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 240f)) }
+        delay(950L)
+        launch { subAlpha.animateTo(1f, tween(480)) }
+        launch { subOffsetY.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 220f)) }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Ink.bg)
+            .ambientBg(bgGradient)
+            .grain()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onSkip
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 24.dp)
+        ) {
+            Lc(
+                icon = R.drawable.ic_home_church,
+                tint = Ink.text,
+                size = 60.dp,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = emblemScale.value
+                    scaleY = emblemScale.value
+                    alpha = emblemAlpha.value
+                }
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                title.forEachIndexed { index, ch ->
+                    val letterScale = remember { Animatable(2.6f) }
+                    val letterAlpha = remember { Animatable(0f) }
+                    val letterOffsetY = remember { Animatable(-44f) }
+                    LaunchedEffect(Unit) {
+                        delay(120L + index * 62L)
+                        launch { letterAlpha.animateTo(1f, tween(180)) }
+                        launch { letterScale.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = 260f)) }
+                        launch { letterOffsetY.animateTo(0f, spring(dampingRatio = 0.70f, stiffness = 260f)) }
+                    }
+                    Text(
+                        text = if (ch == ' ') "  " else ch.toString(),
+                        style = Type.hero.copy(
+                            color = Ink.text,
+                            fontSize = 36.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = letterScale.value
+                            scaleY = letterScale.value
+                            alpha = letterAlpha.value
+                            translationY = letterOffsetY.value
+                        }
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Come Fellowship With Us",
+                style = Type.body.copy(
+                    color = Ink.muted,
+                    fontSize = 15.sp
+                ),
+                modifier = Modifier.graphicsLayer {
+                    alpha = subAlpha.value
+                    translationY = subOffsetY.value
+                }
+            )
+        }
     }
 }
