@@ -152,7 +152,7 @@ data class InkPalette(
     val monoSelectedFg: Color get() = if (isDark) Color.Black else Color.White
 }
 
-var Ink by mutableStateOf(buildInk(ThemeMode.AMOLED, Color(0xFF781317), plain = false))
+var Ink by mutableStateOf(buildInk(ThemeMode.AMOLED, Color(0xFF781317), plain = true))
 
 fun buildInk(mode: ThemeMode, accent: Color, plain: Boolean): InkPalette = when (mode) {
     ThemeMode.DARK -> InkPalette(
@@ -219,19 +219,21 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.AMOLED,
     val accentName: String = "Red",
     val bgGradient: String = "None",
-    val filmGrain: Boolean = true,
+    val filmGrain: Boolean = false,
     val navStyle: NavStyle = NavStyle.PILL_SPLIT,
     val navGlassStyle: NavGlassStyle = NavGlassStyle.FROSTED,
-    val navActiveStyle: NavActiveStyle = NavActiveStyle.FROSTED_GREY,
-    val navActiveIcon: NavActiveIcon = NavActiveIcon.ACCENT,
+    val navActiveStyle: NavActiveStyle = NavActiveStyle.MONO,
+    val navActiveIcon: NavActiveIcon = NavActiveIcon.WHITE,
     val largeMessageCards: Boolean = true,
-    val joinedCards: Boolean = true,
+    val joinedCards: Boolean = false,
     val wifiOnlyDownloads: Boolean = true,
     val showFeaturedOnHome: Boolean = true,
     val miniPlayerEnabled: Boolean = true,
     val bibleLang: BibleLangMode = BibleLangMode.BOTH,
     val streamingResolution: String = "Auto",
-    val downloadResolution: String = "720p"
+    val downloadResolution: String = "720p",
+    val dataSaver: Boolean = false,
+    val dataSaverResolution: String = "480p"
 )
 
 object SettingsStore {
@@ -243,19 +245,21 @@ object SettingsStore {
             themeMode = runCatching { ThemeMode.valueOf(p.getString("themeMode", ThemeMode.AMOLED.name)!!) }.getOrDefault(ThemeMode.AMOLED),
             accentName = p.getString("accentName", "Red") ?: "Red",
             bgGradient = p.getString("bgGradient", "None") ?: "None",
-            filmGrain = p.getBoolean("filmGrain", true),
+            filmGrain = p.getBoolean("filmGrain", false),
             navStyle = runCatching { NavStyle.valueOf(p.getString("navStyle", NavStyle.PILL_SPLIT.name)!!) }.getOrDefault(NavStyle.PILL_SPLIT),
             navGlassStyle = runCatching { NavGlassStyle.valueOf(p.getString("navGlassStyle", NavGlassStyle.FROSTED.name)!!) }.getOrDefault(NavGlassStyle.FROSTED),
-            navActiveStyle = runCatching { NavActiveStyle.valueOf(p.getString("navActiveStyle", NavActiveStyle.FROSTED_GREY.name)!!) }.getOrDefault(NavActiveStyle.FROSTED_GREY),
-            navActiveIcon = runCatching { NavActiveIcon.valueOf(p.getString("navActiveIcon", NavActiveIcon.ACCENT.name)!!) }.getOrDefault(NavActiveIcon.ACCENT),
+            navActiveStyle = runCatching { NavActiveStyle.valueOf(p.getString("navActiveStyle", NavActiveStyle.MONO.name)!!) }.getOrDefault(NavActiveStyle.MONO),
+            navActiveIcon = runCatching { NavActiveIcon.valueOf(p.getString("navActiveIcon", NavActiveIcon.WHITE.name)!!) }.getOrDefault(NavActiveIcon.WHITE),
             largeMessageCards = p.getBoolean("largeMessageCards", true),
-            joinedCards = p.getBoolean("joinedCards", true),
+            joinedCards = p.getBoolean("joinedCards", false),
             wifiOnlyDownloads = p.getBoolean("wifiOnlyDownloads", true),
             showFeaturedOnHome = p.getBoolean("showFeaturedOnHome", true),
             miniPlayerEnabled = p.getBoolean("miniPlayerEnabled", true),
             bibleLang = runCatching { BibleLangMode.valueOf(p.getString("bibleLang", BibleLangMode.BOTH.name)!!) }.getOrDefault(BibleLangMode.BOTH),
             streamingResolution = p.getString("streamingResolution", "Auto") ?: "Auto",
-            downloadResolution = p.getString("downloadResolution", "720p") ?: "720p"
+            downloadResolution = p.getString("downloadResolution", "720p") ?: "720p",
+            dataSaver = p.getBoolean("dataSaver", false),
+            dataSaverResolution = p.getString("dataSaverResolution", "480p") ?: "480p"
         )
     }
 
@@ -277,6 +281,8 @@ object SettingsStore {
             .putString("bibleLang", s.bibleLang.name)
             .putString("streamingResolution", s.streamingResolution)
             .putString("downloadResolution", s.downloadResolution)
+            .putBoolean("dataSaver", s.dataSaver)
+            .putString("dataSaverResolution", s.dataSaverResolution)
             .apply()
     }
 }
@@ -287,12 +293,12 @@ private val grainBrushCache: ShaderBrush by lazy {
     val canvas = Canvas(bmp)
     val paint = Paint()
     val rng = Random(42)
-    for (y in 0 until size step 2) {
-        for (x in 0 until size step 2) {
-            val alpha = rng.nextInt(0, 23)
+    for (y in 0 until size) {
+        for (x in 0 until size) {
+            val alpha = rng.nextInt(0, 10)
             val shade = if (rng.nextBoolean()) 255 else 0
             paint.color = android.graphics.Color.argb(alpha, shade, shade, shade)
-            canvas.drawRect(x.toFloat(), y.toFloat(), (x + 2).toFloat(), (y + 2).toFloat(), paint)
+            canvas.drawPoint(x.toFloat(), y.toFloat(), paint)
         }
     }
     ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))

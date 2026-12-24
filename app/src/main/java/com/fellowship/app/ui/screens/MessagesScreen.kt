@@ -97,8 +97,8 @@ fun MessagesScreen(
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 val saved = downloadedIds.contains(activeMessage.id)
                                 Lc(
-                                    icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download_tray,
-                                    tint = Ink.download,
+                                    icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
+                                    tint = if (saved) Ink.download else Ink.text,
                                     size = 24.dp
                                 )
                             }
@@ -191,8 +191,8 @@ fun MessagesScreen(
                             Tap(onClick = { onDownloadMessage(item) }, modifier = Modifier.size(38.dp)) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Lc(
-                                        icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download_tray,
-                                        tint = Ink.download,
+                                        icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
+                                        tint = if (saved) Ink.download else Ink.text,
                                         size = 24.dp
                                     )
                                 }
@@ -228,7 +228,7 @@ fun MessagesScreen(
                             .padding(horizontal = 16.dp)
                             .padding(bottom = outerPadBottom)
                             .clip(shape)
-                            .background(Ink.surface)
+                            .background(Ink.surface).grain()
                             .clickable { onSelectMessage(item) }
                             .padding(horizontal = 14.dp, vertical = innerPadY)
                     ) {
@@ -274,8 +274,8 @@ fun MessagesScreen(
                                     Tap(onClick = { onDownloadMessage(item) }, modifier = Modifier.size(30.dp)) {
                                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             Lc(
-                                                icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download_tray,
-                                                tint = Ink.download,
+                                                icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
+                                                tint = if (saved) Ink.download else Ink.text,
                                                 size = 21.dp
                                             )
                                         }

@@ -25,6 +25,10 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.R as L
 import com.fellowship.app.R
 import com.fellowship.app.downloads.DownloadHelper
+import com.fellowship.app.model.BibleApi
+import com.fellowship.app.model.YouTubeChannelSync
+import com.fellowship.app.update.AutoUpdater
+import kotlinx.coroutines.launch
 import com.fellowship.app.ui.components.BarChoices
 import com.fellowship.app.ui.components.BottomSheet
 import com.fellowship.app.ui.components.Field
@@ -39,11 +43,12 @@ import com.fellowship.app.ui.theme.*
 private enum class SettingsPanel(val title: String) {
     ROOT("Settings"),
     ACCOUNT("Account"),
+    YOUTUBE("YouTube Channel"),
     APPEARANCE("Appearance"),
     HOME("Home screen"),
     PLAYBACK("Playback"),
     DOWNLOADS("Downloads"),
-    BIBLE("Bible")
+    BIBLE("Bible"), UPDATES("Updates"), CRASH("Last crash report")
 }
 
 private data class SettingsEntryItem(
@@ -57,10 +62,12 @@ private data class SettingsEntryItem(
 fun SettingsScreen(
     settings: AppSettings,
     youtubeAccount: String?,
+    onYouTubeSynced: (List<com.fellowship.app.model.MessageItem>) -> Unit = {},
     onUpdateSettings: (AppSettings) -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var activePanel by remember { mutableStateOf(SettingsPanel.ROOT) }
     var search by remember { mutableStateOf("") }
     var signedInEmail by remember { mutableStateOf<String?>(null) }
@@ -69,7 +76,7 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Ink.bg)
+            .background(Ink.bg).grain()
             .padding(horizontal = 16.dp)
             .verticalScroll(rememberScrollState())
     ) {
@@ -106,6 +113,14 @@ fun SettingsScreen(
                     "Account",
                     if (signedInEmail == null) "Sign in or create a Fellowship account" else "Signed in: $signedInEmail",
                     SettingsPanel.ACCOUNT
+                ),
+                SettingsEntryItem(
+                    L.drawable.lucide_ic_video,
+                    "YouTube Channel",
+                    YouTubeChannelSync.getSavedChannelTitle(context).ifBlank {
+                        "Connect channel to pull videos into Library"
+                    },
+                    SettingsPanel.YOUTUBE
                 )
             )
             val group2 = listOf(
@@ -113,8 +128,8 @@ fun SettingsScreen(
                 SettingsEntryItem(L.drawable.lucide_ic_palette, "Appearance", "Theme, accent, nav bar, glass & active tab style", SettingsPanel.APPEARANCE)
             )
             val group3 = listOf(
-                SettingsEntryItem(L.drawable.lucide_ic_play, "Playback", "Streaming resolution and defaults", SettingsPanel.PLAYBACK),
-                SettingsEntryItem(R.drawable.ic_download_tray, "Downloads", "Quality, Wi-Fi rule and saved notes", SettingsPanel.DOWNLOADS),
+                SettingsEntryItem(L.drawable.lucide_ic_play, "Playback", if (settings.dataSaver) "Data Saver ON (${settings.dataSaverResolution}) · Resolution" else "Streaming resolution & Data Saver", SettingsPanel.PLAYBACK),
+                SettingsEntryItem(R.drawable.ic_download, "Downloads", "Quality, Wi-Fi rule and saved notes", SettingsPanel.DOWNLOADS),
                 SettingsEntryItem(R.drawable.ic_bible_flat, "Bible", "Default language (English & Luganda)", SettingsPanel.BIBLE)
             )
 
@@ -127,6 +142,12 @@ fun SettingsScreen(
             EntryGroupCard(filterGroup(group2)) { activePanel = it.panel }
             Spacer(Modifier.height(14.dp))
             EntryGroupCard(filterGroup(group3)) { activePanel = it.panel }
+            Spacer(Modifier.height(14.dp))
+            val group4 = listOf(
+                SettingsEntryItem(L.drawable.lucide_ic_refresh_cw, "Check for updates", "Auto-download latest phone build", SettingsPanel.UPDATES),
+                SettingsEntryItem(L.drawable.lucide_ic_file_text, "Last crash report", "Read or share diagnostic log", SettingsPanel.CRASH)
+            )
+            EntryGroupCard(filterGroup(group4)) { activePanel = it.panel }
         } else {
             when (activePanel) {
                 SettingsPanel.ACCOUNT -> {
@@ -157,6 +178,90 @@ fun SettingsScreen(
                         ) {}
                     }
                 }
+                SettingsPanel.YOUTUBE -> {
+                    var channelInput by remember { mutableStateOf(YouTubeChannelSync.getSavedChannelInput(context)) }
+                    var statusText by remember {
+                        mutableStateOf(
+                            YouTubeChannelSync.getSavedChannelTitle(context).let { ch ->
+                                if (ch.isNotBlank()) "Connected to $ch · ${YouTubeChannelSync.loadCachedMessages(context).size} videos synced into Library."
+                                else "Paste your church YouTube channel URL, @handle, or UC... ID to pull videos straight into Library → All messages."
+                            }
+                        )
+                    }
+                    var syncing by remember { mutableStateOf(false) }
+
+                    Section(
+                        title = "Sign into YouTube channel",
+                        hint = statusText
+                    ) {
+                        Field(
+                            value = channelInput,
+                            onValue = { channelInput = it },
+                            placeholder = "@yourchurch or https://youtube.com/@...",
+                            leading = L.drawable.lucide_ic_link
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Tap(
+                                onClick = {
+                                    if (!syncing) {
+                                        syncing = true
+                                        statusText = "Connecting to YouTube & syncing videos…"
+                                        scope.launch {
+                                            val res = YouTubeChannelSync.connectAndSync(context, channelInput)
+                                            syncing = false
+                                            res.onSuccess { list ->
+                                                onYouTubeSynced(list)
+                                                val title = YouTubeChannelSync.getSavedChannelTitle(context)
+                                                statusText = "Connected to $title · ${list.size} videos pulled into Library."
+                                                Toast.makeText(context, "Synced ${list.size} videos", Toast.LENGTH_SHORT).show()
+                                            }.onFailure { err ->
+                                                statusText = err.message ?: "Could not load channel videos."
+                                            }
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(44.dp)
+                                        .background(Ink.monoSelectedBg)
+                                        .padding(horizontal = 18.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (syncing) "Syncing…" else "Connect & sync",
+                                        style = Type.meta.copy(color = Ink.monoSelectedFg, fontWeight = FontWeight.SemiBold)
+                                    )
+                                }
+                            }
+
+                            if (YouTubeChannelSync.getSavedChannelId(context).isNotBlank()) {
+                                Tap(
+                                    onClick = {
+                                        YouTubeChannelSync.disconnect(context)
+                                        onYouTubeSynced(emptyList())
+                                        channelInput = ""
+                                        statusText = "Disconnected. Local Fellowship messages remain available."
+                                        Toast.makeText(context, "YouTube channel disconnected", Toast.LENGTH_SHORT).show()
+                                    },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .height(44.dp)
+                                            .background(Ink.surface2).grain()
+                                            .padding(horizontal = 16.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("Disconnect", style = Type.meta.copy(color = Ink.danger, fontWeight = FontWeight.SemiBold))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 SettingsPanel.APPEARANCE -> AppearancePanel(settings, onUpdateSettings)
                 SettingsPanel.HOME -> {
                     ToggleSection(
@@ -167,6 +272,23 @@ fun SettingsScreen(
                 }
                 SettingsPanel.PLAYBACK -> {
                     var showStreamRes by remember { mutableStateOf(false) }
+                    ToggleSection(
+                        title = "Data Saver mode",
+                        hint = "Caps streaming and downloads to save mobile data.",
+                        checked = settings.dataSaver
+                    ) { onUpdateSettings(settings.copy(dataSaver = it)) }
+
+                    val saverOpts = listOf("360p", "480p", "720p")
+                    Section(
+                        title = "Data Saver resolution",
+                        hint = "Maximum quality used when Data Saver is on: ${settings.dataSaverResolution}"
+                    ) {
+                        BarChoices(
+                            options = saverOpts,
+                            selectedIndex = saverOpts.indexOf(settings.dataSaverResolution).coerceAtLeast(1),
+                            onPick = { onUpdateSettings(settings.copy(dataSaverResolution = saverOpts[it])) }
+                        )
+                    }
                     Section(
                         title = "Streaming resolution",
                         hint = "Current: ${settings.streamingResolution}"
@@ -174,7 +296,7 @@ fun SettingsScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Ink.surface2)
+                                .background(Ink.surface2).grain()
                                 .clickable { showStreamRes = true }
                                 .padding(horizontal = 16.dp, vertical = 11.dp)
                         ) {
@@ -197,12 +319,12 @@ fun SettingsScreen(
                     var showDlRes by remember { mutableStateOf(false) }
                     Section(
                         title = "Preferred download resolution",
-                        hint = "Current: ${settings.downloadResolution}"
+                        hint = if (settings.dataSaver) "Capped by Data Saver: ${settings.dataSaverResolution} (default: ${settings.downloadResolution})" else "Current: ${settings.downloadResolution}"
                     ) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Ink.surface2)
+                                .background(Ink.surface2).grain()
                                 .clickable { showDlRes = true }
                                 .padding(horizontal = 16.dp, vertical = 11.dp)
                         ) {
@@ -251,6 +373,7 @@ fun SettingsScreen(
                 }
                 SettingsPanel.BIBLE -> {
                     val modes = BibleLangMode.entries
+                    var bibleCacheCount by remember { mutableIntStateOf(BibleApi.cachedChapterCount(context)) }
                     Section(
                         title = "Default Scripture language",
                         hint = "Choose which language shows first: ${settings.bibleLang.label}"
@@ -261,6 +384,69 @@ fun SettingsScreen(
                             onPick = { onUpdateSettings(settings.copy(bibleLang = modes[it])) }
                         )
                     }
+                    Section(
+                        title = "Offline Bible cache",
+                        hint = "$bibleCacheCount chapter${if (bibleCacheCount == 1) "" else "s"} cached on this phone for instant offline reading."
+                    ) {
+                        Tap(
+                            onClick = {
+                                val removed = BibleApi.clearCache(context)
+                                bibleCacheCount = 0
+                                Toast.makeText(context, "Cleared $removed cached chapters", Toast.LENGTH_SHORT).show()
+                            },
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Lc(icon = L.drawable.lucide_ic_trash_2, tint = Ink.danger, size = 18.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Clear cache", style = Type.label.copy(color = Ink.danger, fontWeight = FontWeight.SemiBold))
+                            }
+                        }
+                    }
+                }
+                SettingsPanel.UPDATES -> {
+                    var statusText by remember { mutableStateOf("Tap below to check GitHub for a newer Fellowship build.") }
+                    Section(
+                        title = "Phone auto-updates",
+                        hint = statusText
+                    ) {
+                        Tap(
+                            onClick = {
+                                statusText = "Checking for a newer build…"
+                                scope.launch {
+                                    val fresh = AutoUpdater.checkForUpdate(context)
+                                    when {
+                                        fresh == null -> statusText = "Could not reach GitHub. Check your connection."
+                                        fresh.isNewer -> {
+                                            statusText = "Downloading ${fresh.releaseName}…"
+                                            AutoUpdater.downloadAndPromptInstall(context, fresh)
+                                        }
+                                        else -> statusText = "You're already on the latest build (${fresh.releaseName})."
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .background(Ink.monoSelectedBg)
+                                    .padding(horizontal = 18.dp, vertical = 11.dp)
+                            ) {
+                                Text("Check & update", style = Type.meta.copy(color = Ink.monoSelectedFg, fontWeight = FontWeight.SemiBold))
+                            }
+                        }
+                    }
+                }
+                SettingsPanel.CRASH -> {
+                    val crashFile = remember { java.io.File(context.filesDir, "last_crash.txt") }
+                    val crashText = remember { if (crashFile.exists()) crashFile.readText().take(2500) else "" }
+                    Section(
+                        title = "Diagnostic log",
+                        hint = if (crashText.isBlank()) "Nothing has gone wrong on this device." else crashText
+                    ) {}
                 }
                 SettingsPanel.ROOT -> {}
             }
@@ -314,7 +500,7 @@ private fun EntryGroupCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(Ink.surface)
+            .background(Ink.surface).grain()
     ) {
         items.forEachIndexed { idx, item ->
             Row(

@@ -1,0 +1,143 @@
+package com.fellowship.app.model
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import com.fellowship.app.R
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+/**
+ * Persists content uploaded directly inside the Fellowship app (recorded video,
+ * picked video/audio, photo, or document) so it appears immediately in Library → All messages
+ * and works completely offline without requiring YouTube.
+ */
+object LocalUploadsStore {
+    private const val PREFS = "fellowship_local_uploads"
+    private const val KEY_ITEMS = "items_json"
+
+    private fun uploadsDir(context: Context): File =
+        File(context.applicationContext.filesDir, "local_uploads").apply { mkdirs() }
+
+    fun load(context: Context): List<MessageItem> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_ITEMS, null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            val out = ArrayList<MessageItem>(arr.length())
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val url = o.optString("videoUrl", "").ifBlank { null }
+                val thumb = o.optInt("thumbRes", R.drawable.demo_thumb_2)
+                out.add(
+                    MessageItem(
+                        id = o.getString("id"),
+                        title = o.getString("title"),
+                        speaker = o.optString("speaker", "Uploaded in app"),
+                        date = o.optString("date", todayLabel()),
+                        duration = o.optString("duration", "Local"),
+                        thumbnailRes = thumb,
+                        description = o.optString("description", ""),
+                        videoUrl = url,
+                        isLocalDemo = false
+                    )
+                )
+            }
+            out
+        }.getOrDefault(emptyList())
+    }
+
+    fun addFromUri(
+        context: Context,
+        uri: Uri,
+        kindLabel: String,
+        fallbackExt: String
+    ): List<MessageItem> {
+        val displayName = resolveDisplayName(context, uri) ?: "$kindLabel ${todayLabel()}"
+        val cleanTitle = displayName.substringBeforeLast(".").ifBlank { displayName }
+        val ext = displayName.substringAfterLast(".", fallbackExt).lowercase()
+        val id = "local_${UUID.randomUUID().toString().take(8)}"
+        val destFile = File(uploadsDir(context), "${id}.${ext}")
+
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                destFile.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+
+        val item = MessageItem(
+            id = id,
+            title = cleanTitle,
+            speaker = "Uploaded in app",
+            date = todayLabel(),
+            duration = kindLabel,
+            thumbnailRes = when (kindLabel) {
+                "Video" -> R.drawable.demo_thumb_1
+                "Photo" -> R.drawable.demo_thumb_3
+                "Document" -> R.drawable.demo_thumb_4
+                else -> R.drawable.demo_thumb_2
+            },
+            description = "Added directly to Fellowship ($displayName).",
+            videoUrl = if (destFile.exists() && destFile.length() > 0L) Uri.fromFile(destFile).toString() else uri.toString(),
+            isLocalDemo = false
+        )
+        return prependAndSave(context, item)
+    }
+
+    fun addRecordedFile(context: Context, file: File): List<MessageItem> {
+        val id = "rec_${UUID.randomUUID().toString().take(8)}"
+        val dest = File(uploadsDir(context), "${id}.mp4")
+        runCatching { file.copyTo(dest, overwrite = true) }
+        val target = if (dest.exists() && dest.length() > 0L) dest else file
+
+        val item = MessageItem(
+            id = id,
+            title = "Recorded Message (${todayLabel()})",
+            speaker = "Uploaded in app",
+            date = todayLabel(),
+            duration = "Video",
+            thumbnailRes = R.drawable.demo_thumb_1,
+            description = "Recorded directly in the Fellowship app.",
+            videoUrl = Uri.fromFile(target).toString(),
+            isLocalDemo = false
+        )
+        return prependAndSave(context, item)
+    }
+
+    private fun prependAndSave(context: Context, item: MessageItem): List<MessageItem> {
+        val next = listOf(item) + load(context)
+        val arr = JSONArray()
+        next.forEach { m ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", m.id)
+                    put("title", m.title)
+                    put("speaker", m.speaker)
+                    put("date", m.date)
+                    put("duration", m.duration)
+                    put("thumbRes", m.thumbnailRes)
+                    put("description", m.description)
+                    put("videoUrl", m.videoUrl.orEmpty())
+                }
+            )
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_ITEMS, arr.toString())
+            .apply()
+        return next
+    }
+
+    private fun resolveDisplayName(context: Context, uri: Uri): String? = runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull()
+
+    private fun todayLabel(): String =
+        SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date())
+}

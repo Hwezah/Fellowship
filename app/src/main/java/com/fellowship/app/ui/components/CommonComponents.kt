@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -168,7 +169,7 @@ fun BareInput(
                             .width(2.dp)
                             .height(20.dp)
                             .graphicsLayer { alpha = cursorAlpha }
-                            .background(Ink.download)
+                            .background(Ink.text)
                     )
                 }
                 Text(
@@ -189,7 +190,7 @@ fun BareInput(
                 lineHeight = 22.sp,
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
             ),
-            cursorBrush = SolidColor(Ink.download),
+            cursorBrush = SolidColor(Ink.text),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
             keyboardActions = KeyboardActions(onAny = { onSubmit() }),
             modifier = Modifier
@@ -203,24 +204,38 @@ fun BareInput(
  * WatchHub standard 48.dp borderless input field (used for URLs, account forms, and text entry).
  */
 @Composable
+private fun watchHubFieldBg(): Color = when {
+    !Ink.isDark -> Ink.text.copy(alpha = 0.05f)
+    Ink.isAmoled -> Ink.text.copy(alpha = 0.03f)
+    else -> Ink.text.copy(alpha = 0.05f)
+}
+
+/**
+ * Exact WatchHub Field: 42.dp default for regular inputs; 58.dp full pill with 18.dp padding for search.
+ */
+@Composable
 fun Field(
     value: String,
     onValue: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
     @DrawableRes leading: Int? = null,
-    height: Dp = 48.dp,
+    height: Dp = 42.dp,
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Done,
     onSubmit: () -> Unit = {}
 ) {
+    val isSearch = leading == L.drawable.lucide_ic_search || leading == R.drawable.ic_search_thin
+    val boxH = if (isSearch && height < 58.dp) 58.dp else height
+    val boxShape = if (isSearch) RoundedCornerShape(50) else RoundedCornerShape(12.dp)
+    val hPad = if (isSearch) 18.dp else 14.dp
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
-            .clip(RoundedCornerShape(10.dp))
-            .background(Ink.text.copy(alpha = if (Ink.isDark) 0.08f else 0.06f))
-            .padding(horizontal = 14.dp),
+            .height(boxH)
+            .clip(boxShape)
+            .background(watchHubFieldBg())
+            .padding(horizontal = hPad),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (leading != null) {
@@ -247,7 +262,7 @@ fun Field(
 }
 
 /**
- * WatchHub standard 48.dp borderless search pill.
+ * Exact WatchHub SearchPill: 58.dp height, full pill shape, 18.dp horizontal padding, subtle fill.
  */
 @Composable
 fun SearchPill(
@@ -260,10 +275,10 @@ fun SearchPill(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(58.dp)
             .clip(RoundedCornerShape(50))
-            .background(Ink.text.copy(alpha = if (Ink.isDark) 0.08f else 0.06f))
-            .padding(horizontal = 16.dp),
+            .background(watchHubFieldBg())
+            .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Lc(icon = R.drawable.ic_search_thin, tint = Ink.faint, size = 20.dp)
@@ -376,77 +391,108 @@ fun Toggle(
     checked: Boolean,
     onChange: (Boolean) -> Unit
 ) {
+    // Exact WatchHub Toggle dimensions: 34 × 20 dp track, 14 dp thumb, 3 dp padding.
+    val accentLuma = 0.299f * Ink.accent.red + 0.587f * Ink.accent.green + 0.114f * Ink.accent.blue
+    val whiteAccent = checked && accentLuma > 0.7f
     val trackColor by animateColorAsState(
         targetValue = when {
+            whiteAccent -> Color(0xFF1A1A1A)
             checked -> Ink.accent
-            Ink.isDark -> Ink.surface2
-            else -> Color(0xFF000000)
+            Ink.isDark -> Ink.text.copy(alpha = 0.18f)
+            else -> Color.Black
         },
         animationSpec = Motion.effects(),
         label = "toggleTrack"
     )
-    val knobOffset by animateDpAsState(
-        targetValue = if (checked) 22.dp else 2.dp,
+    val travel by animateDpAsState(
+        targetValue = if (checked) 14.dp else 0.dp,
         animationSpec = Motion.spatial(),
         label = "toggleKnob"
     )
-    val knobColor = if (checked && readsDark(Ink.accent)) Color(0xFF141414) else Color.White
     Box(
         modifier = Modifier
-            .width(48.dp)
-            .height(28.dp)
+            .size(width = 34.dp, height = 20.dp)
             .clip(RoundedCornerShape(50))
             .background(trackColor)
-            .clickable { onChange(!checked) },
-        contentAlignment = Alignment.CenterStart
+            .clickable { onChange(!checked) }
+            .padding(3.dp)
     ) {
         Box(
             modifier = Modifier
-                .offset(x = knobOffset)
-                .size(24.dp)
+                .offset(x = travel)
+                .size(14.dp)
                 .clip(CircleShape)
-                .background(knobColor)
+                .background(Color.White)
         )
     }
 }
 
 @Composable
+/**
+ * Sleek WatchHub-style updater strip: subtle neutral surface (no gimmicky red slab),
+ * plain white download icon, live downloading/ready states, and crisp Mono action pill.
+ */
 fun UpdateBanner(
     info: UpdateInfo,
+    isDownloading: Boolean = false,
+    isReady: Boolean = false,
     onUpdateClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Ink.accent)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Ink.surface2).grain()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Lc(icon = R.drawable.ic_download_tray, tint = Ink.onAccent, size = 22.dp)
-        Spacer(Modifier.width(12.dp))
+        Lc(icon = R.drawable.ic_download, tint = if (isReady) Ink.download else Ink.text, size = 18.dp)
+        Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "New build ready",
-                style = Type.label.copy(color = Ink.onAccent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            )
-            Text(
-                text = info.releaseName,
-                style = Type.meta.copy(color = Ink.onAccent.copy(alpha = 0.88f), fontSize = 11.sp),
+                text = when {
+                    isReady -> "Update ready to install"
+                    isDownloading -> "Downloading update…"
+                    else -> "Update available"
+                },
+                style = Type.label.copy(color = Ink.text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
                 maxLines = 1
             )
+            Text(
+                text = if (info.buildNumber > 0) "Build #${info.buildNumber}" else info.releaseName,
+                style = Type.meta.copy(color = Ink.muted, fontSize = 11.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-        TextButton(onClick = onDismiss) {
-            Text("Later", style = Type.meta.copy(color = Ink.onAccent.copy(alpha = 0.85f)))
+        Spacer(Modifier.width(8.dp))
+        if (!isDownloading) {
+            Tap(onClick = onUpdateClick, shape = RoundedCornerShape(50)) {
+                Box(
+                    modifier = Modifier
+                        .height(30.dp)
+                        .background(Ink.monoSelectedBg)
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (isReady) "Install" else "Update",
+                        style = Type.meta.copy(
+                            color = Ink.monoSelectedFg,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                }
+            }
+            Spacer(Modifier.width(6.dp))
         }
-        Button(
-            onClick = onUpdateClick,
-            colors = ButtonDefaults.buttonColors(containerColor = Ink.onAccent, contentColor = Ink.accent),
-            shape = RoundedCornerShape(50),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-            modifier = Modifier.height(34.dp)
-        ) {
-            Text("Update", style = Type.meta.copy(color = Ink.accent, fontWeight = FontWeight.Bold))
+        Tap(onClick = onDismiss, shape = CircleShape, modifier = Modifier.size(28.dp)) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Lc(icon = L.drawable.lucide_ic_x, tint = Ink.muted, size = 15.dp)
+            }
         }
     }
 }
@@ -715,7 +761,7 @@ private fun NavIconSlot(
                 .then(if (selected && grainOnActive) Modifier.grain() else Modifier),
             contentAlignment = Alignment.Center
         ) {
-            Lc(icon = icon, tint = tint, size = if (big) 27.dp else 22.dp)
+            Lc(icon = icon, tint = tint, size = if (big) 32.dp else 22.dp)
         }
     }
 }

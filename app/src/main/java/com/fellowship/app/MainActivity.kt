@@ -31,6 +31,8 @@ import androidx.core.content.FileProvider
 import com.fellowship.app.downloads.DownloadHelper
 import com.fellowship.app.downloads.MediaFormat
 import com.fellowship.app.model.MessageItem
+import com.fellowship.app.model.LocalUploadsStore
+import com.fellowship.app.model.YouTubeChannelSync
 import com.fellowship.app.ui.components.BottomSheet
 import com.fellowship.app.ui.components.OpenSheets
 import com.fellowship.app.ui.components.SheetAction
@@ -140,7 +142,16 @@ private fun FellowshipApp(
     onUpdateSettings: (AppSettings) -> Unit
 ) {
     val context = LocalContext.current
-    val messages = remember { DemoContent.messages }
+    var localUploads by remember { mutableStateOf(LocalUploadsStore.load(context)) }
+    var youtubeMessages by remember { mutableStateOf(YouTubeChannelSync.loadCachedMessages(context)) }
+    val messages = remember(localUploads, youtubeMessages) {
+        localUploads + youtubeMessages + DemoContent.messages
+    }
+    var lastRecordingFile by remember { mutableStateOf<File?>(null) }
+    LaunchedEffect(Unit) {
+        val synced = YouTubeChannelSync.syncIfConnected(context)
+        if (synced.isNotEmpty()) youtubeMessages = synced
+    }
     var selectedTab by remember { mutableStateOf(NavTab.HOME) }
     var isSettingsOpen by remember { mutableStateOf(false) }
     var activeMessage by remember { mutableStateOf(messages.first()) }
@@ -150,6 +161,8 @@ private fun FellowshipApp(
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var dismissUpdate by remember { mutableStateOf(false) }
     var pendingUpdateDownloadId by remember { mutableLongStateOf(-1L) }
+    val updateDownloading by AutoUpdater.isDownloading.collectAsState()
+    val updateReady by AutoUpdater.isReadyToInstall.collectAsState()
 
     val prefs = remember { context.getSharedPreferences("fellowship_prefs", Context.MODE_PRIVATE) }
     var youtubeAccount by remember { mutableStateOf(prefs.getString("youtube_account", null)) }
@@ -166,6 +179,10 @@ private fun FellowshipApp(
                             dismissUpdate = false
                         }
                         updateInfo = fresh
+                        if (fresh.isNewer && !AutoUpdater.isReadyToInstall.value && !AutoUpdater.isDownloading.value) {
+                            val id = AutoUpdater.downloadAndPromptInstall(context, fresh)
+                            if (id >= 0L) pendingUpdateDownloadId = id
+                        }
                     }
                 }
             }
@@ -180,8 +197,7 @@ private fun FellowshipApp(
             override fun onReceive(ctx: Context?, intent: Intent?) {
                 val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
                 if (id == pendingUpdateDownloadId) {
-                    updateInfo?.let { AutoUpdater.markUpdatePrompted(context, it) }
-                    AutoUpdater.launchInstallerIfPresent(context)
+                    AutoUpdater.onDownloadComplete(context, updateInfo)
                 }
             }
         }
@@ -198,7 +214,9 @@ private fun FellowshipApp(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            Toast.makeText(context, "Selected media for upload", Toast.LENGTH_SHORT).show()
+            localUploads = LocalUploadsStore.addFromUri(context, uri, "Video", "mp4")
+            selectedTab = NavTab.LIBRARY
+            Toast.makeText(context, "Added to Library → All messages", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -206,7 +224,9 @@ private fun FellowshipApp(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
-            Toast.makeText(context, "Selected photo for upload", Toast.LENGTH_SHORT).show()
+            localUploads = LocalUploadsStore.addFromUri(context, uri, "Photo", "jpg")
+            selectedTab = NavTab.LIBRARY
+            Toast.makeText(context, "Photo added to Library", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -214,7 +234,9 @@ private fun FellowshipApp(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            Toast.makeText(context, "Selected document for upload", Toast.LENGTH_SHORT).show()
+            localUploads = LocalUploadsStore.addFromUri(context, uri, "Document", "pdf")
+            selectedTab = NavTab.LIBRARY
+            Toast.makeText(context, "Document added to Library", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -222,13 +244,18 @@ private fun FellowshipApp(
         contract = ActivityResultContracts.CaptureVideo()
     ) { success ->
         if (success) {
-            Toast.makeText(context, "Recording saved and ready to upload", Toast.LENGTH_SHORT).show()
+            lastRecordingFile?.let { file ->
+                localUploads = LocalUploadsStore.addRecordedFile(context, file)
+                selectedTab = NavTab.LIBRARY
+            }
+            Toast.makeText(context, "Recording added to Library", Toast.LENGTH_SHORT).show()
         }
     }
 
     fun startCameraCapture() {
         val recDir = File(context.cacheDir, "recordings").apply { mkdirs() }
         val videoFile = File(recDir, "fellowship_${System.currentTimeMillis()}.mp4")
+        lastRecordingFile = videoFile
         val videoUri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
@@ -275,9 +302,16 @@ private fun FellowshipApp(
             if (info != null && info.isNewer && !dismissUpdate) {
                 UpdateBanner(
                     info = info,
+                    isDownloading = updateDownloading,
+                    isReady = updateReady,
                     onUpdateClick = {
-                        pendingUpdateDownloadId = AutoUpdater.downloadAndPromptInstall(context, info)
-                        Toast.makeText(context, "Downloading update…", Toast.LENGTH_SHORT).show()
+                        if (updateReady) {
+                            AutoUpdater.launchInstallerIfPresent(context)
+                        } else {
+                            val id = AutoUpdater.downloadAndPromptInstall(context, info)
+                            if (id >= 0L) pendingUpdateDownloadId = id
+                            Toast.makeText(context, "Downloading update…", Toast.LENGTH_SHORT).show()
+                        }
                     },
                     onDismiss = { dismissUpdate = true }
                 )
@@ -288,6 +322,7 @@ private fun FellowshipApp(
                     SettingsScreen(
                         settings = settings,
                         youtubeAccount = youtubeAccount,
+                        onYouTubeSynced = { pulled -> youtubeMessages = pulled },
                         onUpdateSettings = onUpdateSettings,
                         onClose = { isSettingsOpen = false }
                     )
@@ -328,6 +363,7 @@ private fun FellowshipApp(
                             messages = messages,
                             downloadedIds = downloadedIds,
                             joinedCards = settings.joinedCards,
+                            largeCards = settings.largeMessageCards,
                             onOpenMessage = {
                                 activeMessage = it
                                 selectedTab = NavTab.MESSAGES
@@ -362,11 +398,11 @@ private fun FellowshipApp(
             MediaFormat.entries.forEach { fmt ->
                 SheetAction(
                     label = "Download ${fmt.label}",
-                    hint = if (fmt == MediaFormat.VIDEO_MP4) "${fmt.hint} · ${settings.downloadResolution}" else fmt.hint,
-                    icon = com.fellowship.app.R.drawable.ic_download_tray,
-                    tint = Ink.download,
+                    hint = if (fmt == MediaFormat.VIDEO_MP4) "${fmt.hint} · ${if (settings.dataSaver) settings.dataSaverResolution + " (Data Saver)" else settings.downloadResolution}" else fmt.hint,
+                    icon = com.fellowship.app.R.drawable.ic_download,
+                    tint = Ink.text,
                     onClick = {
-                        DownloadHelper.downloadMessage(context, sheetItem, fmt, settings.downloadResolution) { id ->
+                        DownloadHelper.downloadMessage(context, sheetItem, fmt, if (settings.dataSaver) settings.dataSaverResolution else settings.downloadResolution) { id ->
                             downloadedIds = downloadedIds + id
                         }
                         actionMessage = null

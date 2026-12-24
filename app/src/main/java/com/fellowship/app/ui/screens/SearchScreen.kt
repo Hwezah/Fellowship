@@ -69,7 +69,7 @@ fun SearchScreen(
                         .fillMaxWidth()
                         .padding(bottom = 10.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Ink.surface)
+                        .background(Ink.surface).grain()
                         .clickable { onOpenMessage(item) }
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -103,7 +103,7 @@ fun SearchScreen(
                         .fillMaxWidth()
                         .padding(bottom = 10.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Ink.surface)
+                        .background(Ink.surface).grain()
                         .padding(14.dp)
                 ) {
                     Text("${v.bookEnglish} / ${v.bookLuganda} ${v.chapter}:${v.verse}", style = Type.overline.copy(color = Ink.accent))

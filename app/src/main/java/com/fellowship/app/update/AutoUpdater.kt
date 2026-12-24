@@ -8,42 +8,72 @@ import android.os.Environment
 import androidx.core.content.FileProvider
 import com.fellowship.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 data class UpdateInfo(
     val releaseName: String,
     val buildNumber: Int,
     val publishedAt: String,
     val downloadUrl: String,
+    val sizeBytes: Long,
     val isNewer: Boolean
 )
 
 /**
- * WatchHub-style auto-updater wired to GitHub pre-release tag `phone-latest`.
- * Compares the GitHub Actions Build #N and re-checks on every app resume.
+ * WatchHub-style background auto-updater wired to GitHub pre-release tag `phone-latest`.
+ * Compares GitHub Actions Build #N & published timestamp against the installed APK,
+ * silently downloads the update in the background, and surfaces a sleek "Install" strip.
  */
 object AutoUpdater {
     private const val PREFS = "fellowship_updater"
     private const val KEY_LAST_STAMP = "last_installed_stamp"
     private const val KEY_LAST_BUILD = "last_installed_build"
+    private const val UPDATE_FILE_NAME = "fellowship-update.apk"
+
+    private val _isDownloading = MutableStateFlow(false)
+    val isDownloading: StateFlow<Boolean> = _isDownloading.asStateFlow()
+
+    private val _isReadyToInstall = MutableStateFlow(false)
+    val isReadyToInstall: StateFlow<Boolean> = _isReadyToInstall.asStateFlow()
 
     private fun parseBuildNumber(name: String): Int {
         val m = Regex("Build #(\\d+)").find(name)
         return m?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
     }
 
+    private fun parseIsoEpochMs(iso: String): Long = runCatching {
+        val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        fmt.parse(iso)?.time ?: 0L
+    }.getOrDefault(0L)
+
+    private fun installedApkTimeMs(context: Context): Long = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+    }.getOrDefault(0L)
+
+    private fun updateFile(context: Context): File =
+        File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), UPDATE_FILE_NAME)
+
     suspend fun checkForUpdate(context: Context): UpdateInfo? = withContext(Dispatchers.IO) {
         try {
             val apiUrl = "https://api.github.com/repos/${BuildConfig.GITHUB_REPO}/releases/tags/${BuildConfig.UPDATE_TAG}"
             val conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 6000
-                readTimeout = 6000
+                connectTimeout = 7000
+                readTimeout = 7000
                 useCaches = false
                 setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", "FellowshipAndroid/1.0")
                 setRequestProperty("Cache-Control", "no-cache")
             }
             if (conn.responseCode != 200) return@withContext null
@@ -55,11 +85,13 @@ object AutoUpdater {
             val assets = json.optJSONArray("assets") ?: return@withContext null
 
             var apkUrl: String? = null
+            var sizeBytes = 0L
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 val assetName = asset.optString("name", "")
                 if (assetName.endsWith(".apk")) {
                     apkUrl = asset.optString("browser_download_url")
+                    sizeBytes = asset.optLong("size", 0L)
                     break
                 }
             }
@@ -69,11 +101,20 @@ object AutoUpdater {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val seenBuild = prefs.getInt(KEY_LAST_BUILD, 0)
             val seenStamp = prefs.getString(KEY_LAST_STAMP, "") ?: ""
+            val publishedMs = parseIsoEpochMs(publishedAt)
+            val installedMs = installedApkTimeMs(context)
 
             val isNewer = when {
                 buildNum > 0 && seenBuild > 0 -> buildNum > seenBuild
-                publishedAt.isNotBlank() -> publishedAt != seenStamp
+                publishedMs > 0L && installedMs > 0L -> publishedMs > installedMs + 60_000L
+                publishedAt.isNotBlank() && seenStamp.isNotBlank() -> publishedAt != seenStamp
                 else -> false
+            }
+
+            if (isNewer && updateFile(context).let { it.exists() && it.length() > 100_000L }) {
+                _isReadyToInstall.value = true
+            } else if (!isNewer) {
+                _isReadyToInstall.value = false
             }
 
             UpdateInfo(
@@ -81,6 +122,7 @@ object AutoUpdater {
                 buildNumber = buildNum,
                 publishedAt = publishedAt,
                 downloadUrl = apkUrl,
+                sizeBytes = sizeBytes,
                 isNewer = isNewer
             )
         } catch (_: Exception) {
@@ -89,19 +131,29 @@ object AutoUpdater {
     }
 
     fun downloadAndPromptInstall(context: Context, info: UpdateInfo): Long {
-        val fileName = "fellowship-update.apk"
-        val destDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-        val outFile = File(destDir, fileName)
+        if (_isDownloading.value) return -1L
+        val outFile = updateFile(context)
         if (outFile.exists()) outFile.delete()
+        _isReadyToInstall.value = false
+        _isDownloading.value = true
 
         val request = DownloadManager.Request(Uri.parse(info.downloadUrl))
             .setTitle("Fellowship Update")
             .setDescription(info.releaseName)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
+            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, UPDATE_FILE_NAME)
 
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         return dm.enqueue(request)
+    }
+
+    fun onDownloadComplete(context: Context, info: UpdateInfo?) {
+        _isDownloading.value = false
+        if (updateFile(context).let { it.exists() && it.length() > 100_000L }) {
+            _isReadyToInstall.value = true
+            info?.let { markUpdatePrompted(context, it) }
+            launchInstallerIfPresent(context)
+        }
     }
 
     fun markUpdatePrompted(context: Context, info: UpdateInfo) {
@@ -113,20 +165,19 @@ object AutoUpdater {
     }
 
     fun launchInstallerIfPresent(context: Context) {
-        val apkFile = File(
-            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
-            "fellowship-update.apk"
-        )
+        val apkFile = updateFile(context)
         if (!apkFile.exists()) return
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            apkFile
-        )
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching {
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
         }
-        context.startActivity(intent)
     }
 }

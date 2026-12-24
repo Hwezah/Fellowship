@@ -8,12 +8,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,7 +26,10 @@ import com.fellowship.app.downloads.DownloadHelper
 import com.fellowship.app.downloads.FinishedDownload
 import com.fellowship.app.downloads.formatBytes
 import com.fellowship.app.model.MessageItem
+import com.fellowship.app.ui.components.BarChoices
 import com.fellowship.app.ui.components.BottomSheet
+import com.fellowship.app.ui.components.InlineMessagePlayer
+import com.fellowship.app.ui.components.InlineMessageSlot
 import com.fellowship.app.ui.components.Lc
 import com.fellowship.app.ui.components.ProgressRing
 import com.fellowship.app.ui.components.SheetAction
@@ -40,15 +43,28 @@ fun LibraryScreen(
     messages: List<MessageItem>,
     downloadedIds: Set<String>,
     joinedCards: Boolean,
+    largeCards: Boolean = true,
     onOpenMessage: (MessageItem) -> Unit,
     onDownloadOrShare: (MessageItem) -> Unit
 ) {
     val context = LocalContext.current
-    var filter by remember { mutableStateOf("All") }
+    var tabIndex by remember { mutableIntStateOf(0) } // 0 = All, 1 = Saved, 2 = Downloads
     val activeDownloads by DownloadHelper.active.collectAsState()
     val finishedDownloads by DownloadHelper.finished.collectAsState()
     var activeOptions by remember { mutableStateOf<ActiveDownload?>(null) }
     var finishedOptions by remember { mutableStateOf<FinishedDownload?>(null) }
+    var infoMessage by remember { mutableStateOf<MessageItem?>(null) }
+
+    val activeInlineIds = remember { mutableStateMapOf<String, Boolean>() }
+    var fullscreenItem by remember { mutableStateOf<MessageItem?>(null) }
+
+    LaunchedEffect(largeCards) {
+        if (!largeCards) {
+            activeInlineIds.clear()
+            fullscreenItem = null
+            InlineMessageSlot.stopAll()
+        }
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -57,59 +73,46 @@ fun LibraryScreen(
         }
     }
 
-    val shown = remember(messages, downloadedIds, filter) {
-        if (filter == "Saved") messages.filter { downloadedIds.contains(it.id) } else messages
+    val shown = remember(messages, downloadedIds, tabIndex) {
+        if (tabIndex == 1) messages.filter { downloadedIds.contains(it.id) } else messages
     }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(bottom = 110.dp)
         ) {
             item {
                 Spacer(Modifier.height(14.dp))
                 Text(text = "Library", style = Type.hero)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(3.dp))
                 Text(
                     text = "${messages.size} messages · ${downloadedIds.size} saved offline",
                     style = Type.meta
                 )
                 Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    listOf(
-                        "All" to "All messages",
-                        "Saved" to "Saved (${downloadedIds.size})",
-                        "Downloads" to "Downloads${if (activeDownloads.isNotEmpty()) " (${activeDownloads.size})" else ""}"
-                    ).forEach { (key, label) ->
-                        val on = filter == key
-                        Tap(onClick = { filter = key }, shape = RoundedCornerShape(50)) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (on) Ink.monoSelectedBg else Ink.text.copy(alpha = if (Ink.isDark) 0.08f else 0.06f))
-                                    .padding(horizontal = 16.dp, vertical = 9.dp)
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = Type.meta.copy(
-                                        color = if (on) Ink.monoSelectedFg else Ink.text,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
+                BarChoices(
+                    options = listOf(
+                        "All messages",
+                        "Saved (${downloadedIds.size})",
+                        "Downloads${if (activeDownloads.isNotEmpty()) " (${activeDownloads.size})" else ""}"
+                    ),
+                    selectedIndex = tabIndex,
+                    onPick = { tabIndex = it }
+                )
                 Spacer(Modifier.height(18.dp))
             }
 
-            if (filter == "Downloads") {
+            if (tabIndex == 2) {
                 if (activeDownloads.isNotEmpty()) {
                     item {
                         Text("DOWNLOADING", style = Type.overline, modifier = Modifier.padding(bottom = 8.dp))
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             DownloadBulkBtn("Pause All", R.drawable.ic_pause_bars) { DownloadHelper.pauseAll() }
@@ -124,14 +127,19 @@ fun LibraryScreen(
                                 .fillMaxWidth()
                                 .padding(bottom = 10.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Ink.surface)
+                                .background(Ink.surface).grain()
                                 .padding(horizontal = 12.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             ProgressRing(progress = row.progress, size = 28.dp, strokeWidth = 3.dp, color = Ink.download)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(row.title, style = Type.label.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    row.title,
+                                    style = Type.label.copy(fontWeight = FontWeight.SemiBold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                                 Text(
                                     row.error ?: "${if (row.paused) "Paused" else "Downloading"} · $pct% · ${row.format.ext.uppercase()}" +
                                         if (row.totalBytes > 0L) " · ${formatBytes(row.downloadedBytes)} / ${formatBytes(row.totalBytes)}" else "",
@@ -177,21 +185,32 @@ fun LibraryScreen(
                                 .fillMaxWidth()
                                 .padding(bottom = 10.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Ink.surface)
+                                .background(Ink.surface).grain()
                                 .clickable { DownloadHelper.openFinished(context, f) }
                                 .padding(horizontal = 12.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
-                                Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Ink.text.copy(alpha = 0.08f)),
+                                Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Ink.text.copy(alpha = 0.08f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Lc(icon, tint = Ink.download, size = 18.dp)
+                                Lc(icon, tint = Ink.text, size = 18.dp)
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(f.name, style = Type.label.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${f.ext} · ${formatBytes(f.sizeBytes)}", style = Type.meta.copy(color = Ink.faint, fontSize = 12.sp))
+                                Text(
+                                    f.name,
+                                    style = Type.label.copy(fontWeight = FontWeight.SemiBold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    "${f.ext} · ${formatBytes(f.sizeBytes)}",
+                                    style = Type.meta.copy(color = Ink.faint, fontSize = 12.sp)
+                                )
                             }
                             Tap(onClick = { finishedOptions = f }, shape = CircleShape, modifier = Modifier.size(34.dp)) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -208,13 +227,13 @@ fun LibraryScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Ink.surface)
+                                .background(Ink.surface).grain()
                                 .padding(22.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "No downloads yet. Tap the green download icon on any message to save video, audio, or notes here.",
-                                style = Type.body
+                                text = "Nothing downloaded yet. Tap the download icon on any message to save video, audio, or notes here.",
+                                style = Type.body.copy(color = Ink.muted)
                             )
                         }
                     }
@@ -225,83 +244,274 @@ fun LibraryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Ink.surface)
+                            .background(Ink.surface).grain()
                             .padding(22.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No saved messages yet. Tap the green download icon on any message to save it here.",
-                            style = Type.body
+                            text = "No saved messages yet. Tap the download icon on any message to save it offline.",
+                            style = Type.body.copy(color = Ink.muted)
                         )
                     }
                 }
-            } else {
+            } else if (largeCards) {
+                // DEFAULT: WatchHub large 16:9 card layout with inline playback & full-screen expansion
                 itemsIndexed(shown, key = { _, it -> it.id }) { index, item ->
                     val saved = downloadedIds.contains(item.id)
-                    val shape = if (joinedCards) {
-                        when {
-                            shown.size == 1 -> RoundedCornerShape(18.dp)
-                            index == 0 -> RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
-                            index == shown.lastIndex -> RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)
-                            else -> RoundedCornerShape(0.dp)
-                        }
-                    } else RoundedCornerShape(14.dp)
+                    val shortDate = compactDate(item.date)
+                    val isInlinePlaying = activeInlineIds[item.id] == true && fullscreenItem == null
 
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = if (joinedCards) 0.dp else 12.dp)
-                            .clip(shape)
-                            .background(Ink.surface)
-                            .clickable { onOpenMessage(item) }
-                            .padding(horizontal = 14.dp, vertical = if (joinedCards) 18.dp else 12.dp)
+                            .padding(bottom = 26.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(modifier = Modifier.width(128.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(16f / 9f)
+                                .clip(RoundedCornerShape(10.dp))
+                        ) {
+                            if (isInlinePlaying) {
+                                InlineMessagePlayer(
+                                    item = item,
+                                    modifier = Modifier.fillMaxSize(),
+                                    onExpand = { fullscreenItem = item }
+                                )
+                            } else {
                                 VideoThumbnailCard(
                                     thumbnailRes = item.thumbnailRes,
-                                    playButtonSize = 34.dp,
+                                    playButtonSize = 58.dp,
+                                    cornerRadius = 10.dp,
+                                    onClick = {
+                                        activeInlineIds.clear()
+                                        activeInlineIds[item.id] = true
+                                    }
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenMessage(item) },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${index + 1}. ${item.title}",
+                                    style = Type.title.copy(
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        lineHeight = 21.sp
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "$shortDate  |  ${item.duration}",
+                                    style = Type.meta.copy(
+                                        color = Ink.muted,
+                                        fontSize = 13.sp
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Tap(
+                                onClick = { infoMessage = item },
+                                shape = CircleShape,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Lc(
+                                        icon = L.drawable.lucide_ic_info,
+                                        tint = Ink.text,
+                                        size = 21.dp
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(2.dp))
+                            Tap(
+                                onClick = { onDownloadOrShare(item) },
+                                shape = CircleShape,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Lc(
+                                        icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
+                                        tint = if (saved) Ink.download else Ink.text,
+                                        size = 21.dp
+                                    )
+                                }
+                            }
+                        }
+
+                        if (item.description.isNotBlank()) {
+                            Spacer(Modifier.height(7.dp))
+                            Text(
+                                text = item.description,
+                                style = Type.body.copy(
+                                    color = Ink.muted,
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp
+                                ),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.clickable { onOpenMessage(item) }
+                            )
+                        }
+                    }
+                }
+            } else {
+                // COMPACT: WatchHub flat episode rows directly on pure AMOLED black (no inline playback)
+                itemsIndexed(shown, key = { _, it -> it.id }) { index, item ->
+                    val saved = downloadedIds.contains(item.id)
+                    val shortDate = compactDate(item.date)
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenMessage(item) }
+                            .padding(bottom = 22.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(modifier = Modifier.width(150.dp)) {
+                                VideoThumbnailCard(
+                                    thumbnailRes = item.thumbnailRes,
+                                    playButtonSize = 36.dp,
                                     cornerRadius = 10.dp,
                                     onClick = { onOpenMessage(item) }
                                 )
                             }
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = item.title,
-                                    style = Type.title.copy(fontSize = 15.sp),
+                                    text = "${index + 1}. ${item.title}",
+                                    style = Type.title.copy(
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        lineHeight = 20.sp
+                                    ),
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(Modifier.height(6.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Text(
-                                        text = "${item.date} | ${item.duration}",
-                                        style = Type.meta.copy(fontSize = 12.sp),
-                                        modifier = Modifier.weight(1f),
+                                        text = "$shortDate  |  ${item.duration}",
+                                        style = Type.meta.copy(
+                                            color = Ink.muted,
+                                            fontSize = 12.sp
+                                        ),
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
                                     )
-                                    Tap(onClick = { onDownloadOrShare(item) }, modifier = Modifier.size(30.dp)) {
+                                    Tap(
+                                        onClick = { infoMessage = item },
+                                        shape = CircleShape,
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
                                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             Lc(
-                                                icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download_tray,
-                                                tint = Ink.download,
-                                                size = 20.dp
+                                                icon = L.drawable.lucide_ic_info,
+                                                tint = Ink.text,
+                                                size = 19.dp
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.width(2.dp))
+                                    Tap(
+                                        onClick = { onDownloadOrShare(item) },
+                                        shape = CircleShape,
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Lc(
+                                                icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
+                                                tint = if (saved) Ink.download else Ink.text,
+                                                size = 19.dp
                                             )
                                         }
                                     }
                                 }
                             }
                         }
-                    }
-                    if (joinedCards && index < shown.lastIndex) {
-                        HorizontalDivider(color = Ink.text.copy(alpha = 0.08f), thickness = 0.5.dp)
+
+                        if (item.description.isNotBlank()) {
+                            Spacer(Modifier.height(9.dp))
+                            Text(
+                                text = item.description,
+                                style = Type.body.copy(
+                                    color = Ink.muted,
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp
+                                ),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
 
-            item { Spacer(Modifier.height(26.dp)) }
+            item { Spacer(Modifier.height(20.dp)) }
+        }
+
+        infoMessage?.let { msg ->
+            BottomSheet(title = msg.title, onDismiss = { infoMessage = null }) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "${msg.speaker} · ${msg.date} · ${msg.duration}",
+                        style = Type.meta.copy(color = Ink.muted)
+                    )
+                    Text(
+                        text = msg.description,
+                        style = Type.body.copy(color = Ink.text, lineHeight = 22.sp)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    SheetAction(
+                        label = "Play message",
+                        icon = L.drawable.lucide_ic_play,
+                        onClick = {
+                            infoMessage = null
+                            if (largeCards) {
+                                activeInlineIds.clear()
+                                activeInlineIds[msg.id] = true
+                            } else {
+                                onOpenMessage(msg)
+                            }
+                        }
+                    )
+                    SheetAction(
+                        label = "Expand full screen",
+                        icon = L.drawable.lucide_ic_maximize,
+                        onClick = {
+                            infoMessage = null
+                            fullscreenItem = msg
+                        }
+                    )
+                    SheetAction(
+                        label = "Download offline",
+                        icon = R.drawable.ic_download,
+                        onClick = {
+                            infoMessage = null
+                            onDownloadOrShare(msg)
+                        }
+                    )
+                }
+            }
         }
 
         activeOptions?.let { row ->
@@ -325,7 +535,6 @@ fun LibraryScreen(
                 SheetAction(
                     label = "Open file",
                     icon = L.drawable.lucide_ic_play,
-                    tint = Ink.download,
                     onClick = { DownloadHelper.openFinished(context, f); finishedOptions = null }
                 )
                 SheetAction(
@@ -341,22 +550,48 @@ fun LibraryScreen(
                 )
             }
         }
+
+        // Full-blown expanded fullscreen player overlay
+        fullscreenItem?.let { fsItem ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+            ) {
+                InlineMessagePlayer(
+                    item = fsItem,
+                    modifier = Modifier.fillMaxSize(),
+                    fullscreen = true,
+                    onExpand = { fullscreenItem = null }
+                )
+            }
+        }
     }
 }
 
+private fun compactDate(raw: String): String =
+    raw.replace("January", "Jan")
+        .replace("February", "Feb")
+        .replace("March", "Mar")
+        .replace("April", "Apr")
+        .replace("August", "Aug")
+        .replace("September", "Sep")
+        .replace("October", "Oct")
+        .replace("November", "Nov")
+        .replace("December", "Dec")
+
 @Composable
 private fun DownloadBulkBtn(label: String, icon: Int, onClick: () -> Unit) {
-    Tap(onClick = onClick, shape = RoundedCornerShape(8.dp)) {
+    Tap(onClick = onClick, shape = RoundedCornerShape(50)) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
                 .background(Ink.text.copy(alpha = if (Ink.isDark) 0.08f else 0.06f))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Lc(icon, tint = Ink.text, size = 14.dp)
-            Spacer(Modifier.width(6.dp))
-            Text(label, style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.Medium, fontSize = 12.sp))
+            Text(label, style = Type.meta.copy(color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Medium))
         }
     }
 }

@@ -29,7 +29,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.R as L
+import com.fellowship.app.model.BibleApi
 import com.fellowship.app.model.BibleBook
+import com.fellowship.app.model.EnglishBibleTranslation
+import com.fellowship.app.ui.components.DancingDots
+import kotlinx.coroutines.launch
 import com.fellowship.app.model.BibleData
 import com.fellowship.app.model.BibleStore
 import com.fellowship.app.model.BibleVerse
@@ -43,6 +47,7 @@ import com.fellowship.app.ui.components.Tap
 import com.fellowship.app.ui.theme.BibleLangMode
 import com.fellowship.app.ui.theme.Ink
 import com.fellowship.app.ui.theme.Type
+import com.fellowship.app.ui.theme.grain
 
 private enum class BibleViewMode { READER, BROWSE }
 private enum class BrowseTab(val label: String) { BOOKS("Books"), SAVED("Saved"), SEARCH("Search") }
@@ -82,6 +87,15 @@ fun BibleScreen(
 
     val activeBook = remember(activeBookId) { BibleData.bookById(activeBookId) ?: BibleData.books.first() }
     val readerListState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var englishTranslation by remember { mutableStateOf(EnglishBibleTranslation.BSB) }
+    var chapterVerses by remember(activeBook.id, activeChapter) { mutableStateOf(BibleData.chapterVerses(activeBook.id, activeChapter)) }
+    var isLoadingChapter by remember { mutableStateOf(false) }
+    var chapterError by remember { mutableStateOf<String?>(null) }
+    var retryTick by remember { mutableIntStateOf(0) }
+    var bookDownloadProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var cachedCount by remember { mutableIntStateOf(BibleApi.cachedChapterCount(context)) }
+    var targetScrollVerse by remember { mutableStateOf<Int?>(null) }
 
     fun openChapter(bookId: String, chapter: Int) {
         val book = BibleData.bookById(bookId) ?: return
@@ -110,17 +124,49 @@ fun BibleScreen(
         }
     }
 
-    LaunchedEffect(activeBookId, activeChapter, viewMode) {
+    LaunchedEffect(activeBook.id, activeChapter, englishTranslation, langMode, retryTick) {
+        isLoadingChapter = true
+        chapterError = null
+        val includeLg = langMode == BibleLangMode.BOTH || langMode == BibleLangMode.LUGANDA
+        val res = BibleApi.loadChapter(
+            context = context,
+            book = activeBook,
+            chapter = activeChapter,
+            englishTranslation = englishTranslation,
+            includeLuganda = includeLg
+        )
+        isLoadingChapter = false
+        res.onSuccess { verses ->
+            chapterVerses = verses
+            cachedCount = BibleApi.cachedChapterCount(context)
+        }.onFailure { err ->
+            val fallback = BibleData.chapterVerses(activeBook.id, activeChapter)
+            if (fallback.isNotEmpty()) {
+                chapterVerses = fallback
+            } else {
+                chapterError = err.message ?: "Offline — connect to load this chapter."
+            }
+        }
+    }
+
+    LaunchedEffect(activeBookId, activeChapter, viewMode, chapterVerses.size, targetScrollVerse) {
         if (viewMode == BibleViewMode.READER) {
-            readerListState.scrollToItem(0)
+            val tv = targetScrollVerse
+            if (tv != null && chapterVerses.isNotEmpty()) {
+                val idx = chapterVerses.indexOfFirst { it.verse == tv }
+                if (idx >= 0) {
+                    readerListState.scrollToItem(idx + 1)
+                    targetScrollVerse = null
+                }
+            } else if (tv == null) {
+                readerListState.scrollToItem(0)
+            }
         }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (viewMode == BibleViewMode.READER) {
-            val chapterVerses = remember(activeBook.id, activeChapter) {
-                BibleData.chapterVerses(activeBook.id, activeChapter)
-            }
+
 
             Column(modifier = Modifier.fillMaxSize()) {
                 // Clean WatchHub-style reader top bar
@@ -142,7 +188,7 @@ fun BibleScreen(
                         Row(
                             modifier = Modifier
                                 .height(42.dp)
-                                .background(Ink.surface2)
+                                .background(Ink.surface2).grain()
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -168,7 +214,7 @@ fun BibleScreen(
                         Box(
                             modifier = Modifier
                                 .height(42.dp)
-                                .background(Ink.surface)
+                                .background(Ink.surface).grain()
                                 .padding(horizontal = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -190,7 +236,7 @@ fun BibleScreen(
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
-                                .background(Ink.surface),
+                                .background(Ink.surface).grain(),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("Aa", style = Type.label.copy(color = Ink.text, fontSize = 14.sp))
@@ -208,7 +254,7 @@ fun BibleScreen(
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
-                                .background(Ink.surface),
+                                .background(Ink.surface).grain(),
                             contentAlignment = Alignment.Center
                         ) {
                             Lc(icon = L.drawable.lucide_ic_search, tint = Ink.text, size = 18.dp)
@@ -261,58 +307,57 @@ fun BibleScreen(
                                 onTap = { activeVerseForSheet = verse }
                             )
                         }
+                    } else if (isLoadingChapter) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 64.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    DancingDots(color = Ink.text)
+                                    Text(
+                                        text = "Loading ${activeBook.english} $activeChapter...",
+                                        style = Type.meta.copy(color = Ink.muted)
+                                    )
+                                }
+                            }
+                        }
                     } else {
                         item {
-                            val available = BibleData.availableChaptersForBook(activeBook.id).sorted()
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(Ink.surface)
+                                    .background(Ink.surface).grain()
                                     .padding(20.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Text(
-                                    text = "${activeBook.english} $activeChapter isn't bundled yet",
+                                    text = "Couldn't load ${activeBook.english} $activeChapter",
                                     style = Type.title.copy(fontSize = 17.sp)
                                 )
                                 Text(
-                                    text = "This chapter is ready for full offline text. Drop bible.json into app/src/main/assets/bible/ to load all ${activeBook.chapters} chapters of ${activeBook.english} / ${activeBook.luganda}.",
+                                    text = chapterError ?: "Connect to the internet once to load this chapter — it will stay cached offline automatically.",
                                     style = Type.body.copy(color = Ink.muted)
                                 )
-                                if (available.isNotEmpty()) {
-                                    Text("INCLUDED IN THIS BOOK", style = Type.overline.copy(fontSize = 11.sp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        available.forEach { ch ->
-                                            Tap(onClick = { openChapter(activeBook.id, ch) }, shape = RoundedCornerShape(50)) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .background(Ink.monoSelectedBg)
-                                                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "Chapter $ch",
-                                                        style = Type.meta.copy(color = Ink.monoSelectedFg, fontWeight = FontWeight.SemiBold)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    Tap(
-                                        onClick = { openChapter("psa", 23) },
-                                        shape = RoundedCornerShape(50)
+                                Tap(
+                                    onClick = { retryTick++ },
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .background(Ink.monoSelectedBg)
+                                            .padding(horizontal = 16.dp, vertical = 9.dp)
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .background(Ink.monoSelectedBg)
-                                                .padding(horizontal = 16.dp, vertical = 9.dp)
-                                        ) {
-                                            Text(
-                                                text = "Read Psalms 23",
-                                                style = Type.meta.copy(color = Ink.monoSelectedFg, fontWeight = FontWeight.SemiBold)
-                                            )
-                                        }
+                                        Text(
+                                            text = "Retry",
+                                            style = Type.meta.copy(color = Ink.monoSelectedFg, fontWeight = FontWeight.SemiBold)
+                                        )
                                     }
                                 }
                             }
@@ -331,7 +376,7 @@ fun BibleScreen(
                                 Row(
                                     modifier = Modifier
                                         .height(44.dp)
-                                        .background(Ink.surface)
+                                        .background(Ink.surface).grain()
                                         .padding(horizontal = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -362,7 +407,7 @@ fun BibleScreen(
                                 Row(
                                     modifier = Modifier
                                         .height(44.dp)
-                                        .background(Ink.surface)
+                                        .background(Ink.surface).grain()
                                         .padding(horizontal = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -419,7 +464,7 @@ fun BibleScreen(
                             Row(
                                 modifier = Modifier
                                     .height(38.dp)
-                                    .background(Ink.surface2)
+                                    .background(Ink.surface2).grain()
                                     .padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -445,7 +490,14 @@ fun BibleScreen(
                                 browseTab = BrowseTab.SEARCH
                             }
                         },
-                        placeholder = "Search book, chapter:verse, or word"
+                        placeholder = "Jump to John 3:16 or search scripture",
+                        onSubmit = {
+                            val parsed = BibleApi.parseReference(query)
+                            if (parsed != null) {
+                                targetScrollVerse = parsed.third
+                                openChapter(parsed.first.id, parsed.second)
+                            }
+                        }
                     )
 
                     Spacer(Modifier.height(12.dp))
@@ -471,7 +523,7 @@ fun BibleScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(Ink.surface2)
+                                        .background(Ink.surface2).grain()
                                         .padding(16.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -521,7 +573,7 @@ fun BibleScreen(
                                         Tap(onClick = { openChapter(b.id, ch) }, shape = RoundedCornerShape(50)) {
                                             Box(
                                                 modifier = Modifier
-                                                    .background(Ink.surface)
+                                                    .background(Ink.surface).grain()
                                                     .padding(horizontal = 14.dp, vertical = 8.dp)
                                             ) {
                                                 Text(
@@ -578,7 +630,7 @@ fun BibleScreen(
                                         .fillMaxWidth()
                                         .padding(bottom = 8.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(Ink.surface)
+                                        .background(Ink.surface).grain()
                                         .clickable {
                                             pickerBook = book
                                             showPickerSheet = true
@@ -590,7 +642,7 @@ fun BibleScreen(
                                         modifier = Modifier
                                             .size(width = 42.dp, height = 34.dp)
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(Ink.surface2),
+                                            .background(Ink.surface2).grain(),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -666,7 +718,7 @@ fun BibleScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(Ink.surface)
+                                        .background(Ink.surface).grain()
                                         .padding(20.dp)
                                 ) {
                                     Text(
@@ -689,6 +741,35 @@ fun BibleScreen(
                     }
 
                     BrowseTab.SEARCH -> {
+                        val parsedRef = remember(query) { BibleApi.parseReference(query) }
+                        if (parsedRef != null) {
+                            item(key = "ref_jump") {
+                                val (refBook, refCh, refV) = parsedRef
+                                val label = if (refV != null) "${refBook.english} $refCh:$refV" else "${refBook.english} $refCh"
+                                Tap(
+                                    onClick = {
+                                        targetScrollVerse = refV
+                                        openChapter(refBook.id, refCh)
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Ink.monoSelectedBg)
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("OPEN SCRIPTURE", style = Type.overline.copy(color = Ink.monoSelectedFg.copy(alpha = 0.7f), fontSize = 10.sp))
+                                            Text(label, style = Type.title.copy(color = Ink.monoSelectedFg, fontSize = 16.sp))
+                                        }
+                                        Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.monoSelectedFg, size = 18.dp)
+                                    }
+                                }
+                            }
+                        }
                         item {
                             Text(
                                 text = if (query.isBlank()) "KEY PASSAGES" else "${searchResults.size} MATCH${if (searchResults.size == 1) "" else "ES"}",
@@ -702,7 +783,7 @@ fun BibleScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(Ink.surface)
+                                        .background(Ink.surface).grain()
                                         .padding(20.dp)
                                 ) {
                                     Text(
@@ -770,7 +851,7 @@ fun BibleScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
-                                .background(Ink.surface2),
+                                .background(Ink.surface2).grain(),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("A−", style = Type.title.copy(fontSize = 16.sp))
@@ -788,7 +869,7 @@ fun BibleScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
-                                .background(Ink.surface),
+                                .background(Ink.surface).grain(),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("Reset", style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold))
@@ -806,7 +887,7 @@ fun BibleScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
-                                .background(Ink.surface2),
+                                .background(Ink.surface2).grain(),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("A+", style = Type.title.copy(fontSize = 19.sp))
@@ -821,11 +902,59 @@ fun BibleScreen(
                     onPick = { langMode = BibleLangMode.entries[it] }
                 )
 
+                Text("English Translation", style = Type.overline)
+                BarChoices(
+                    options = EnglishBibleTranslation.entries.map { it.label },
+                    selectedIndex = EnglishBibleTranslation.entries.indexOf(englishTranslation),
+                    onPick = { englishTranslation = EnglishBibleTranslation.entries[it] }
+                )
+
+                val dlProg = bookDownloadProgress
+                Tap(
+                    onClick = {
+                        if (dlProg == null) {
+                            scope.launch {
+                                val includeLg = langMode == BibleLangMode.BOTH || langMode == BibleLangMode.LUGANDA
+                                bookDownloadProgress = 0 to activeBook.chapters
+                                val saved = BibleApi.downloadBookOffline(
+                                    context = context,
+                                    book = activeBook,
+                                    englishTranslation = englishTranslation,
+                                    includeLuganda = includeLg
+                                ) { done, total ->
+                                    bookDownloadProgress = done to total
+                                }
+                                bookDownloadProgress = null
+                                cachedCount = BibleApi.cachedChapterCount(context)
+                                Toast.makeText(context, "Saved $saved chapters of ${activeBook.english} offline", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .background(Ink.surface2).grain()
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = if (dlProg != null) "Downloading ${activeBook.english} (${dlProg.first}/${dlProg.second})..."
+                            else "Save ${activeBook.english} offline · $cachedCount cached",
+                            style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold)
+                        )
+                    }
+                }
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Ink.surface)
+                        .background(Ink.surface).grain()
                         .padding(14.dp)
                 ) {
                     Text(
@@ -892,7 +1021,7 @@ fun BibleScreen(
                             Box(
                                 modifier = Modifier
                                     .height(38.dp)
-                                    .background(Ink.surface2)
+                                    .background(Ink.surface2).grain()
                                     .padding(horizontal = 12.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -949,7 +1078,6 @@ fun BibleScreen(
                     onValue = { noteDraft = it },
                     placeholder = "Write a thought or prayer on this verse...",
                     leading = L.drawable.lucide_ic_pencil,
-                    height = 48.dp,
                     onSubmit = {
                         notes = store.setNote(sheetVerse.key, noteDraft)
                         Toast.makeText(context, "Note saved", Toast.LENGTH_SHORT).show()
@@ -1085,7 +1213,7 @@ private fun ReaderVerseRow(
                 modifier = Modifier
                     .padding(start = 18.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Ink.surface)
+                    .background(Ink.surface).grain()
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1215,7 +1343,7 @@ private fun BookChapterPickerSheet(
                     Box(
                         modifier = Modifier
                             .size(34.dp)
-                            .background(Ink.surface2),
+                            .background(Ink.surface2).grain(),
                         contentAlignment = Alignment.Center
                     ) {
                         Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 18.dp)
