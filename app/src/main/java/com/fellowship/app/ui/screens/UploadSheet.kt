@@ -22,6 +22,7 @@ fun UploadSheet(
     youtubeAccountEmail: String?,
     onDismiss: () -> Unit,
     onOpenPrep: () -> Unit,
+    onAddDevotion: () -> Unit,
     onRecordVideo: () -> Unit,
     onPickVideoOrAudio: () -> Unit,
     onPickPhoto: () -> Unit,
@@ -94,6 +95,15 @@ fun UploadSheet(
                 onClick = {
                     onDismiss()
                     onOpenPrep()
+                }
+            )
+            SheetAction(
+                label = "Add devotion",
+                hint = "Publish a daily text or video encouragement",
+                icon = L.drawable.lucide_ic_bookmark,
+                onClick = {
+                    onDismiss()
+                    onAddDevotion()
                 }
             )
             SheetAction(

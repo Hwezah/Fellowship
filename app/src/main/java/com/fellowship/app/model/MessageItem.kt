@@ -47,7 +47,7 @@ object DemoContent {
         MessageItem(
             id = "msg_004",
             title = "Built on the Rock",
-            speaker = "Pastor Samuel",
+            speaker = "Pastor Penny",
             date = "November 29, 2026",
             duration = "31:04",
             thumbnailRes = R.drawable.demo_thumb_4,

@@ -103,16 +103,23 @@ object AutoUpdater {
             if (apkUrl.isNullOrBlank()) return@withContext null
 
             val buildNum = parseBuildNumber(name)
-            val installedCode = BuildConfig.VERSION_CODE
+            val pkgCode = runCatching {
+                val pi = context.packageManager.getPackageInfo(context.packageName, 0)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) pi.longVersionCode.toInt()
+                else @Suppress("DEPRECATION") pi.versionCode
+            }.getOrDefault(BuildConfig.VERSION_CODE)
+            val installedCode = maxOf(BuildConfig.VERSION_CODE, pkgCode)
             val isNewer = when {
                 buildNum > 0 -> buildNum > installedCode
                 else -> false
             }
 
-            if (isNewer && updateFile(context).let { it.exists() && it.length() > 100_000L }) {
+            val cachedApk = updateFile(context)
+            if (isNewer && cachedApk.exists() && cachedApk.length() > 100_000L) {
                 _isReadyToInstall.value = true
             } else if (!isNewer) {
                 _isReadyToInstall.value = false
+                if (cachedApk.exists()) cachedApk.delete()
             }
 
             UpdateInfo(

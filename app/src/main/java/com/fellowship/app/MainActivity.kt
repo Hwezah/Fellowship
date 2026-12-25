@@ -219,6 +219,7 @@ private fun FellowshipApp(
     var activeMessage by remember { mutableStateOf(messages.first()) }
     var showUploadSheet by remember { mutableStateOf(false) }
     var isPrepOpen by remember { mutableStateOf(false) }
+    var addDevotionTrigger by remember { mutableIntStateOf(0) }
     var showEntrySplash by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         if (showEntrySplash) {
@@ -433,6 +434,8 @@ private fun FellowshipApp(
                                 activeMessage = it
                                 selectedTab = NavTab.MESSAGES
                             },
+                            openAddDevotionTrigger = addDevotionTrigger,
+                            onConsumedAddDevotionTrigger = { addDevotionTrigger = 0 },
                             onAuthAction = { label ->
                                 Toast.makeText(context, "$label coming soon", Toast.LENGTH_SHORT).show()
                             }
@@ -539,6 +542,11 @@ private fun FellowshipApp(
             youtubeAccountEmail = youtubeAccount,
             onDismiss = { showUploadSheet = false },
             onOpenPrep = { isPrepOpen = true },
+            onAddDevotion = {
+                isSettingsOpen = false
+                selectedTab = NavTab.HOME
+                addDevotionTrigger++
+            },
             onRecordVideo = {
                 val granted = ContextCompat.checkSelfPermission(
                     context,

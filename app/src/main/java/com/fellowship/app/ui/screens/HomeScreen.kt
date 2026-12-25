@@ -62,12 +62,20 @@ fun HomeScreen(
     isLatestDownloaded: Boolean,
     onDownloadLatest: (MessageItem) -> Unit,
     onOpenMessage: (MessageItem) -> Unit,
-    onAuthAction: (String) -> Unit
+    onAuthAction: (String) -> Unit,
+    openAddDevotionTrigger: Int = 0,
+    onConsumedAddDevotionTrigger: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val devotionStore = remember(context) { DevotionStore(context) }
     var devotions by remember { mutableStateOf(devotionStore.load()) }
     var showAddDevotion by remember { mutableStateOf(false) }
+    LaunchedEffect(openAddDevotionTrigger) {
+        if (openAddDevotionTrigger > 0) {
+            showAddDevotion = true
+            onConsumedAddDevotionTrigger()
+        }
+    }
     var showAboutChurch by remember { mutableStateOf(false) }
     var readingDevotion by remember { mutableStateOf<DevotionItem?>(null) }
 
@@ -463,7 +471,7 @@ fun HomeScreen(
         var scriptureRef by remember { mutableStateOf("") }
         var body by remember { mutableStateOf("") }
         var videoUrl by remember { mutableStateOf("") }
-        var author by remember { mutableStateOf("Pastor Samuel") }
+        var author by remember { mutableStateOf("Pastor Penny") }
 
         BottomSheet(
             title = "New Devotion",
