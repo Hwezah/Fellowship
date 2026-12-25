@@ -11,31 +11,43 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icon-512.png">
 <style>
+  @font-face {
+    font-family: "Google Sans Flex";
+    src: url("./google_sans_flex.ttf") format("truetype");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+  }
   :root {
     --bg: #000000;
-    --surface: #141416;
-    --surface2: #1e1e22;
+    --surface: #0e0e10;
+    --surface2: #18181b;
     --text: #f5f5f7;
-    --muted: #a8a8b3;
-    --faint: #6e6e78;
-    --stroke: rgba(255,255,255,0.12);
+    --muted: #a6a6ae;
+    --faint: #6f6f78;
+    --stroke: rgba(255,255,255,0.08);
     --accent: #781317;
+    --accent-bright: #a82026;
     --on-accent: #ffffff;
     --mono-bg: #ffffff;
     --mono-fg: #111111;
     --sheet-wash: none;
     --ambient: none;
+    --grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; padding: 0; height: 100%;
     background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    font-family: "Google Sans Flex", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
     overflow: hidden;
+    -webkit-font-smoothing: antialiased;
   }
   #app {
     position: fixed; inset: 0;
     background: var(--bg);
+    background-image: var(--grain);
+    background-size: 160px 160px;
     display: flex; flex-direction: column;
   }
   #ambient-layer {
@@ -45,73 +57,135 @@
   main {
     position: relative; z-index: 1;
     flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
-    padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 98px);
+    padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 104px);
   }
-  h1 { margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em; }
-  h2 { margin: 0; font-size: 21px; font-weight: 700; }
+  h1 { margin: 0; font-size: 36px; font-weight: 700; letter-spacing: -0.028em; line-height: 1.08; }
+  h2 { margin: 0; font-size: 23px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
   p { margin: 0; }
   button, input, textarea { font-family: inherit; }
   .card {
-    background: var(--surface); border-radius: 14px;
-    padding: 15px; border: 1px solid var(--stroke);
+    background: var(--surface);
+    background-image: var(--grain);
+    background-size: 160px 160px;
+    border-radius: 16px;
+    padding: 16px;
+    border: none;
   }
   .row { display: flex; align-items: center; gap: 10px; }
   .between { justify-content: space-between; }
   .pill {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    height: 44px; padding: 0 14px; border-radius: 999px;
-    background: var(--surface2); color: var(--text); border: 1px solid var(--stroke);
-    font-size: 14.5px; font-weight: 600; cursor: pointer;
+    height: 46px; padding: 0 15px; border-radius: 999px;
+    background: var(--surface2); background-image: var(--grain); background-size: 140px 140px;
+    color: var(--text); border: none;
+    font-size: 15px; font-weight: 600; cursor: pointer;
   }
   .circle-btn {
-    width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--stroke);
-    background: var(--surface2); color: var(--text);
+    width: 46px; height: 46px; border-radius: 999px; border: none;
+    background: var(--surface2); background-image: var(--grain); background-size: 140px 140px;
+    color: var(--text);
     display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
     flex-shrink: 0;
   }
   .mono-btn {
+    display: inline-flex; align-items: center; gap: 6px;
     background: var(--mono-bg); color: var(--mono-fg); border: none;
-    height: 36px; padding: 0 14px; border-radius: 999px; font-weight: 700; font-size: 13.5px; cursor: pointer;
+    height: 38px; padding: 0 16px; border-radius: 999px;
+    font-weight: 600; font-size: 14px; cursor: pointer;
   }
   .primary-btn {
-    width: 100%; height: 48px; border-radius: 11px; border: none;
+    width: 100%; height: 50px; border-radius: 12px; border: none;
     background: var(--mono-bg); color: var(--mono-fg);
-    font-size: 15px; font-weight: 700; cursor: pointer;
+    font-size: 15.5px; font-weight: 700; cursor: pointer;
   }
   .field {
     width: 100%; background: var(--surface2); color: var(--text);
-    border: 1px solid var(--stroke); border-radius: 10px;
-    padding: 12px; font-size: 14.5px; outline: none;
+    border: none; border-radius: 12px;
+    padding: 13px 14px; font-size: 14.5px; outline: none;
   }
   .field::placeholder { color: var(--faint); }
   .search-pill {
-    width: 100%; height: 42px; border-radius: 999px; border: 1px solid var(--stroke);
-    background: var(--surface2); color: var(--text); padding: 0 16px; font-size: 14px; outline: none;
+    width: 100%; height: 44px; border-radius: 999px; border: none;
+    background: var(--surface2); background-image: var(--grain); background-size: 140px 140px;
+    color: var(--text); padding: 0 16px; font-size: 14.5px; outline: none;
   }
-  /* Split Pill Bottom Nav */
+  /* Exact Split Pill Bottom Nav matching Android */
   .nav-wrap {
-    position: fixed; left: 16px; right: 16px;
-    bottom: calc(env(safe-area-inset-bottom) + 10px);
+    position: fixed; left: 14px; right: 14px;
+    bottom: calc(env(safe-area-inset-bottom) + 12px);
     z-index: 20; display: flex; align-items: center; gap: 10px;
   }
   .nav-pill {
-    flex: 1; height: 60px; border-radius: 999px;
-    background: rgba(20,20,22,0.94); border: 1px solid var(--stroke);
-    display: flex; align-items: center; padding: 5px; backdrop-filter: blur(18px);
+    flex: 1; height: 64px; border-radius: 999px;
+    background: rgba(16,16,18,0.92);
+    background-image: var(--grain); background-size: 140px 140px;
+    border: none;
+    display: flex; align-items: center; padding: 6px;
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.45);
   }
   .nav-item {
-    flex: 1; height: 48px; border-radius: 999px; border: none; background: transparent;
-    color: var(--text); display: flex; align-items: center; justify-content: center;
-    cursor: pointer; opacity: 0.85;
+    flex: 1; height: 52px; border-radius: 999px; border: none; background: transparent;
+    color: rgba(245,245,247,0.88);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background 0.18s ease, color 0.18s ease;
   }
-  .nav-item.active { background: var(--mono-bg); color: var(--mono-fg); opacity: 1; }
+  .nav-item.active { background: var(--mono-bg); color: var(--mono-fg); }
   .settings-orb {
-    width: 60px; height: 60px; border-radius: 999px;
-    background: rgba(20,20,22,0.94); border: 1px solid var(--stroke);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-    cursor: pointer; flex-shrink: 0; backdrop-filter: blur(18px);
+    width: 64px; height: 64px; border-radius: 999px;
+    background: rgba(16,16,18,0.92);
+    background-image: var(--grain); background-size: 140px 140px;
+    border: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    cursor: pointer; flex-shrink: 0;
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.45);
   }
-  .stripe { width: 22px; height: 3px; border-radius: 999px; }
+  .stripe { width: 22px; height: 3.2px; border-radius: 999px; transition: transform 0.25s ease; }
+  .settings-orb { transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+  .settings-orb.active { transform: rotate(90deg); }
+  .st-group {
+    background: var(--surface); background-image: var(--grain); background-size: 160px 160px;
+    border-radius: 20px; overflow: hidden; margin-bottom: 14px;
+  }
+  .st-row {
+    width: 100%; background: none; border: none; color: var(--text); font-family: inherit;
+    display: flex; align-items: center; gap: 16px; padding: 17px 18px; text-align: left;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .st-row:active { background: rgba(255,255,255,0.04); }
+  .st-row-ico { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--text); }
+  .st-row-txt { flex: 1; min-width: 0; }
+  .st-row-title { font-size: 16px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
+  .st-row-sub { font-size: 13.5px; color: var(--muted); line-height: 1.38; margin-top: 3px; }
+  .st-search-wrap {
+    display: flex; align-items: center; gap: 12px; background: var(--surface);
+    background-image: var(--grain); background-size: 160px 160px;
+    border-radius: 999px; padding: 13px 18px; margin-bottom: 20px;
+  }
+  .st-search-wrap input {
+    flex: 1; background: none; border: none; outline: none; color: var(--text);
+    font-family: inherit; font-size: 15.5px; caret-color: #22c55e;
+  }
+  .st-search-wrap input::placeholder { color: var(--muted); }
+  .st-back {
+    background: none; border: none; color: var(--text); padding: 4px 6px 4px 0;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .toggle {
+    width: 48px; height: 28px; border-radius: 999px; background: rgba(255,255,255,0.16);
+    border: none; position: relative; cursor: pointer; flex-shrink: 0; transition: background 0.2s;
+  }
+  .toggle::after {
+    content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px;
+    border-radius: 999px; background: #fff; transition: transform 0.2s;
+  }
+  .toggle.on { background: #22c55e; }
+  .toggle.on::after { transform: translateX(20px); }
+  .st-sec {
+    background: var(--surface); background-image: var(--grain); background-size: 160px 160px;
+    border-radius: 18px; padding: 16px 18px; margin-bottom: 12px;
+  }
   /* Bottom Sheet */
   .scrim {
     position: fixed; inset: 0; z-index: 40;
@@ -119,60 +193,116 @@
   }
   .sheet {
     width: 100%; max-width: 560px; max-height: 82vh;
-    background: var(--surface); border-top-left-radius: 18px; border-top-right-radius: 18px;
-    border-top: 1px solid var(--stroke);
+    background: var(--surface);
+    background-image: var(--sheet-wash), var(--grain);
+    background-size: 100% 100%, 160px 160px;
+    border-top-left-radius: 18px; border-top-right-radius: 18px;
+    border: none;
     display: flex; flex-direction: column; overflow: hidden;
-    padding-bottom: calc(env(safe-area-inset-bottom) + 12px);
-    background-image: var(--sheet-wash);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 14px);
   }
-  .handle { width: 38px; height: 4px; border-radius: 999px; background: var(--stroke); margin: 10px auto 6px; flex-shrink: 0; }
+  .handle { width: 38px; height: 4px; border-radius: 999px; background: rgba(255,255,255,0.18); margin: 10px auto 6px; flex-shrink: 0; }
   .sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 18px 16px; }
   .sheet-action {
     width: 100%; background: transparent; border: none; color: var(--text);
-    display: flex; align-items: center; gap: 14px; padding: 12px 4px; text-align: left; cursor: pointer;
+    display: flex; align-items: center; gap: 14px; padding: 13px 4px; text-align: left; cursor: pointer;
   }
   .sheet-action .hint { font-size: 12.5px; color: var(--muted); }
   .thumb {
-    width: 100%; aspect-ratio: 16/9; border-radius: 14px;
-    background: linear-gradient(135deg, #0a304e, #030a12);
+    width: 100%; aspect-ratio: 16/9; border-radius: 16px;
+    background: radial-gradient(ellipse at 50% 45%, #0e385c 0%, #061829 55%, #02080f 100%);
     display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden;
   }
+  .thumb {
+    aspect-ratio: 16/9; border-radius: 10px; position: relative; overflow: hidden;
+    background: #040d18; background-size: cover; background-position: center;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+
+  .bar-choices {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 0; margin: 12px 0 18px;
+  }
+  .bar-choice {
+    background: none; border: none; color: var(--muted); font-family: inherit;
+    font-size: 15px; font-weight: 500; padding: 6px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .bar-choice.on { color: var(--text); font-weight: 700; }
+  .bar-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--text); display: inline-block; }
+  .bar-pipe { width: 2px; height: 16px; border-radius: 999px; flex-shrink: 0; opacity: 0.88; }
+  .bar-pipe.red { background: var(--accent-bright); }
+  .bar-pipe.green { background: #22c55e; }
+  .line-clamp-2 {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .lib-item { margin-bottom: 26px; }
+  .bh-continue {
+    background: var(--surface); background-image: var(--grain); background-size: 160px 160px;
+    border-radius: 18px; padding: 16px 18px; display: flex; align-items: center;
+    justify-content: space-between; cursor: pointer; margin-bottom: 20px;
+  }
+  .bh-go {
+    width: 44px; height: 44px; border-radius: 999px; background: var(--mono-bg);
+    color: var(--mono-fg); display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .bh-book {
+    width: 100%; background: var(--surface); background-image: var(--grain); background-size: 160px 160px;
+    border: none; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center;
+    gap: 14px; color: var(--text); font-family: inherit; text-align: left; cursor: pointer; margin-bottom: 8px;
+  }
+  .bh-abbr {
+    min-width: 46px; height: 38px; border-radius: 10px; background: rgba(255,255,255,0.06);
+    display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700;
+    color: var(--text); flex-shrink: 0;
+  }
   .play-orb {
-    width: 58px; height: 58px; border-radius: 999px;
-    background: rgba(0,0,0,0.42); display: flex; align-items: center; justify-content: center; color: #fff;
+    width: 62px; height: 62px; border-radius: 999px;
+    background: rgba(0,0,0,0.34);
+    display: flex; align-items: center; justify-content: center; color: #fff;
   }
   .chip {
-    height: 32px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--stroke);
-    background: var(--surface2); color: var(--text); font-size: 12.5px; font-weight: 600;
+    height: 34px; padding: 0 14px; border-radius: 999px; border: none;
+    background: var(--surface2); color: var(--text); font-size: 13px; font-weight: 600;
     cursor: pointer; white-space: nowrap;
   }
-  .chip.active { background: var(--mono-bg); color: var(--mono-fg); border-color: transparent; }
+  .chip.active { background: var(--mono-bg); color: var(--mono-fg); }
   .swatch {
-    width: 34px; height: 34px; border-radius: 999px; border: 2px solid transparent;
+    width: 36px; height: 36px; border-radius: 999px; border: 2px solid transparent;
     display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
   }
   .swatch.on { border-color: var(--text); }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
   .verse { display: flex; gap: 10px; margin-bottom: 14px; line-height: 1.55; }
-  .verse-num { color: var(--accent); font-weight: 700; font-size: 12px; min-width: 22px; text-align: right; padding-top: 3px; }
+  .verse-num { color: var(--accent-bright); font-weight: 700; font-size: 12px; min-width: 22px; text-align: right; padding-top: 3px; }
   .muted { color: var(--muted); }
   .faint { color: var(--faint); }
-  .accent { color: var(--accent); }
-  .hidden { display: none !important; }
+  .accent { color: var(--accent-bright); }
+  .icon-btn { background: none; border: none; color: var(--text); padding: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
   .full-overlay {
     position: fixed; inset: 0; z-index: 35; background: var(--bg);
+    background-image: var(--grain); background-size: 160px 160px;
     display: flex; flex-direction: column;
     padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px);
   }
   .scroll-x { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
   .scroll-x::-webkit-scrollbar { display: none; }
   .hl-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
+  .devo-peek {
+    height: 76px; border-radius: 16px; margin-top: 12px;
+    background: radial-gradient(ellipse at 50% 0%, #5a3818 0%, #1c130b 55%, #0d0d0f 100%);
+    opacity: 0.72;
+  }
   .toast {
     position: fixed; left: 50%; transform: translateX(-50%);
-    bottom: calc(env(safe-area-inset-bottom) + 84px);
-    background: var(--surface2); color: var(--text); border: 1px solid var(--stroke);
-    padding: 9px 16px; border-radius: 999px; font-size: 13px; z-index: 60;
+    bottom: calc(env(safe-area-inset-bottom) + 88px);
+    background: var(--surface2); color: var(--text);
+    padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 500; z-index: 60;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.5);
+  }
+  .line-clamp-3 {
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
 </style>
 </head>
@@ -182,23 +312,39 @@
   <main id="screen"></main>
   <div class="nav-wrap" id="nav-bar">
     <div class="nav-pill">
+      <!-- Exact Android ic_home_church.xml -->
       <button class="nav-item active" data-tab="home" aria-label="Home">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/><path d="M12 3v3"/></svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12,1.5V7.5M9.2,4H14.8"/>
+          <path d="M3.5,12.5L12,7L20.5,12.5M5.5,11.2V19.5A2,2 0 0,0 7.5,21.5H16.5A2,2 0 0,0 18.5,19.5V11.2"/>
+          <path d="M10,21.5V16.5A1.5,1.5 0 0,1 11.5,15H12.5A1.5,1.5 0 0,1 14,16.5V21.5"/>
+        </svg>
       </button>
+      <!-- Exact Lucide Library bars -->
       <button class="nav-item" data-tab="library" aria-label="Library">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M8 19V5"/><path d="M12 19V5"/><path d="M16 5l4 14"/></svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 6l4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>
+        </svg>
       </button>
+      <!-- Bare Plus -->
       <button class="nav-item" data-action="plus" aria-label="Add">
-        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
       </button>
+      <!-- Exact Android ic_bible_flat.xml -->
       <button class="nav-item" data-tab="bible" aria-label="Bible">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M12 6v7M9.5 8.5h5"/></svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M2.2,4.2C5.2,3.4 8.3,3.8 10.6,5.3V8.2H7.2V11.0H10.6V20.8C8.1,19.3 5.0,18.9 2.2,19.7Z"/>
+          <path d="M21.8,4.2C18.8,3.4 15.7,3.8 13.4,5.3V8.2H16.8V11.0H13.4V20.8C15.9,19.3 19.0,18.9 21.8,19.7Z"/>
+        </svg>
       </button>
     </div>
+    <!-- Exact 3 horizontal colored stripes Settings button -->
     <button class="settings-orb" data-tab="settings" aria-label="Appearance Settings">
-      <span class="stripe" style="background:#00c896"></span>
-      <span class="stripe" style="background:#ffb703"></span>
-      <span class="stripe" style="background:#ef476f"></span>
+      <span class="stripe" style="background:#00C896"></span>
+      <span class="stripe" style="background:#FFB703"></span>
+      <span class="stripe" style="background:#EF476F"></span>
     </button>
   </div>
 </div>
@@ -209,6 +355,35 @@
 
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+// Exact Android custom icons
+const ICON = {
+  playThin: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7,5l12,7l-12,7z"/></svg>`,
+  download: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12,1 L12,13.5"/><path d="M6,9 L12,15 L18,9"/><path d="M4,17.5 Q12,23 20,17.5"/></svg>`,
+  searchThin: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16,16l4.2,4.2"/></svg>`,
+  chevDown: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`,
+  chevUp: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>`,
+  chevRight: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>`,
+  chevLeft: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>`,
+  plus: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
+  share: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>`,
+  trash: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>`,
+  info: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>`,
+  check: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>`,
+  pencil: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`,
+  bookmark: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>`,
+  video: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2" ry="2"/></svg>`,
+  film: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4"/></svg>`,
+  upload: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>`,
+  image: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>`,
+  user: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+  lock: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+  church: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12,1.5V7.5M9.2,4H14.8"/><path d="M3.5,12.5L12,7L20.5,12.5M5.5,11.2V19.5A2,2 0 0,0 7.5,21.5H16.5A2,2 0 0,0 18.5,19.5V11.2"/><path d="M10,21.5V16.5A1.5,1.5 0 0,1 11.5,15H12.5A1.5,1.5 0 0,1 14,16.5V21.5"/></svg>`,
+  palette: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
+  bibleFlat: `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M2.2,4.2C5.2,3.4 8.3,3.8 10.6,5.3V8.2H7.2V11.0H10.6V20.8C8.1,19.3 5.0,18.9 2.2,19.7Z"/><path d="M21.8,4.2C18.8,3.4 15.7,3.8 13.4,5.3V8.2H16.8V11.0H13.4V20.8C15.9,19.3 19.0,18.9 21.8,19.7Z"/></svg>`,
+  refresh: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>`,
+  smartphone: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>`
+};
 
 const BOOKS = [
   ['gen','Genesis','Olubereberye','LAW',50,1],['exo','Exodus','Okuva','LAW',40,1],
@@ -231,8 +406,8 @@ const BOOKS = [
   ['hab','Habakkuk','Kaabakuuku','PROPHECY',3,1],['zep','Zephaniah','Zeffaniya','PROPHECY',3,1],
   ['hag','Haggai','Kaggayi','PROPHECY',2,1],['zec','Zechariah','Zekkaliya','PROPHECY',14,1],
   ['mal','Malachi','Malaki','PROPHECY',4,1],
-  ['mat','Matthew','Matayo','GOSPEL',28,0],['mrk','Mark','Makko','GOSPEL',16,0],
-  ['luk','Luke','Lukka','GOSPEL',24,0],['jhn','John','Yokaana','GOSPEL',21,0],
+  ['mat','Matthew','Matayo','GOSPELS',28,0],['mrk','Mark','Makko','GOSPELS',16,0],
+  ['luk','Luke','Lukka','GOSPELS',24,0],['jhn','John','Yokaana','GOSPELS',21,0],
   ['act','Acts',"Ebikolwa by'Abatume",'HISTORY',28,0],['rom','Romans','Abaruumi','LETTER',16,0],
   ['1co','1 Corinthians','1 Abakkolinso','LETTER',16,0],['2co','2 Corinthians','2 Abakkolinso','LETTER',13,0],
   ['gal','Galatians','Abaggalatiya','LETTER',6,0],['eph','Ephesians','Abaefeso','LETTER',6,0],
@@ -246,11 +421,20 @@ const BOOKS = [
   ['3jn','3 John','3 Yokaana','LETTER',1,0],['jud','Jude','Yuda','LETTER',1,0],
   ['rev','Revelation','Okubikkulirwa','PROPHECY',22,0]
 ].map(([id,en,lg,cat,ch,ot])=>({id,en,lg,cat,ch,ot:!!ot}));
+const KEY_CHAPTERS = { gen:[1,12], psa:[23,91,121], pro:[3], isa:[40,53], mat:[5,6,28], jhn:[3,14], rom:[8,12], php:[4], heb:[11], rev:[21] };
+const LUGANDA_VERSES = {
+  'jhn:1:1': "Kigambo yaliwo ng’ensi tennatondebwa. Kigambo yali ne Katonda, era Kigambo yali Katonda.",
+  'jhn:3:16': "Kubanga Katonda yayagala nnyo ensi, n’awaayo Omwana we eyazaalibwa omu yekka, buli muntu amukkiriza aleme okuzikirira, naye abeere n’obulamu obutaggwaawo.",
+  'psa:23:1': "Mukama ye musumba wange; siriiko kye ndyeetaaga.",
+  'psa:121:1': "Nnyimusa amaaso gange ku nsozi; obuyambi bwange buliva wa?",
+  'rom:8:28': "Era tumanyi nti ebintu byonna bikolera wamu olw’obulungi bw’abo abaagala Katonda."
+};
 
 const MESSAGES = [
-  { id:'m1', title:'Walking in Grace Together', speaker:'Elder David', date:'December 20, 2026', duration:'27:38', desc:'Anchoring our families in truth, prayer, and steady fellowship through every season.' },
-  { id:'m2', title:'Our Helper in Every Season', speaker:'Pastor Penny', date:'December 13, 2026', duration:'34:12', desc:'A reflection on Psalm 121 and lifting our eyes toward God\'s unfailing faithfulness.' },
-  { id:'m3', title:'Rooted in the Word', speaker:'Elder Mark', date:'December 6, 2026', duration:'29:45', desc:'Building daily habits of Scripture reading, prayer, and encouragement in Magere Seeta.' }
+  { id:'msg_001', title:'Walking in Grace Together', speaker:'Elder David', date:'December 20, 2026', shortDate:'Dec 20, 2026', duration:'27:38', thumb:'./demo_thumb_1.jpg', desc:'Recorded at our Sunday home gathering. A practical look at grace, patience, and encouraging one another through everyday trials.' },
+  { id:'msg_002', title:'Renewing Your Mind', speaker:'Elder David', date:'December 13, 2026', shortDate:'Dec 13, 2026', duration:'24:15', thumb:'./demo_thumb_2.jpg', desc:'Replacing worry and negative habits with Scripture-rooted peace in your home and daily work.' },
+  { id:'msg_003', title:'The Power of a Generous Heart', speaker:'Grace M.', date:'December 6, 2026', shortDate:'Dec 6, 2026', duration:'18:52', thumb:'./demo_thumb_3.jpg', desc:'How small acts of hospitality and giving strengthen our home church family and neighbors.' },
+  { id:'msg_004', title:'Built on the Rock', speaker:'Pastor Penny', date:'November 29, 2026', shortDate:'Nov 29, 2026', duration:'31:04', thumb:'./demo_thumb_4.jpg', desc:'Anchoring our families in truth, prayer, and steady fellowship through every season.' }
 ];
 
 const ACCENTS = ['#781317','#059669','#e64a19','#d97706','#b45309','#a46874','#6b7438'];
@@ -275,7 +459,16 @@ const store = {
 const state = {
   tab: 'home',
   aboutOpen: false,
-  settings: store.get('je_settings', { theme:'AMOLED', accent:'#781317', gradient:'None', lang:'ENG | LUG' }),
+  libTab: 0,
+  settingsPanel: 'root',
+  settingsSearch: '',
+  bibleHub: false,
+  bibleHubTab: 0,
+  bibleTestament: 'all',
+  bibleHubQuery: '',
+  bibleRecent: store.get('je_recent_ch', [{id:'jhn',ch:1},{id:'jas',ch:1},{id:'rev',ch:3},{id:'deu',ch:28},{id:'rev',ch:1}]),
+  savedIds: store.get('je_saved', []),
+  settings: Object.assign({ theme:'AMOLED', accent:'#781317', gradient:'None', lang:'ENG | LUG', dataSaver:false, streamRes:'1080p', saverRes:'480p', dlRes:'720p', wifiOnly:true, featuredCard:true, grain:true, largeCards:true, autoLock:'5 min', adminLocked:true, ytChannel:'' }, store.get('je_settings', {})),
   devotions: store.get('je_devos', [{
     id:'d1', title:'Quiet Strength for Today', scripture:'Isaiah 40:31',
     body:'Before the rush of the day begins, take two quiet minutes to hand your schedule to God. Renewal rarely comes from doing more — it comes from trusting the One who carries you.',
@@ -311,17 +504,16 @@ function applyTheme() {
   const s = state.settings;
   const light = s.theme === 'Warm Paper';
   root.setProperty('--bg', light ? '#f5f1eb' : (s.theme === 'AMOLED' ? '#000000' : '#0d0d0f'));
-  root.setProperty('--surface', light ? '#ffffff' : '#141416');
-  root.setProperty('--surface2', light ? '#eae4db' : '#1e1e22');
+  root.setProperty('--surface', light ? '#ffffff' : '#0e0e10');
+  root.setProperty('--surface2', light ? '#eae4db' : '#18181b');
   root.setProperty('--text', light ? '#161412' : '#f5f5f7');
-  root.setProperty('--muted', light ? '#5e5850' : '#a8a8b3');
-  root.setProperty('--faint', light ? '#8a837a' : '#6e6e78');
-  root.setProperty('--stroke', light ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.12)');
+  root.setProperty('--muted', light ? '#5e5850' : '#a6a6ae');
+  root.setProperty('--faint', light ? '#8a837a' : '#6f6f78');
   root.setProperty('--mono-bg', light ? '#161412' : '#ffffff');
   root.setProperty('--mono-fg', light ? '#ffffff' : '#111111');
   root.setProperty('--accent', s.accent);
+  root.setProperty('--accent-bright', s.accent === '#781317' ? '#a82026' : s.accent);
   root.setProperty('--ambient', (!light && s.gradient !== 'None' && GRADIENTS[s.gradient]) ? GRADIENTS[s.gradient] : 'none');
-  // Pure monochrome sheets when Ambient background is "None"
   root.setProperty('--sheet-wash', (!light && s.gradient !== 'None') ? `linear-gradient(180deg, ${s.accent}24, transparent 42%)` : 'none');
   store.set('je_settings', s);
 }
@@ -370,10 +562,13 @@ function closeModal() { document.getElementById('modal-root').innerHTML = ''; }
 
 function openPlusSheet() {
   showModal(`
-    <h2 style="text-align:center;margin-bottom:10px">Share to Jehovah Ezer</h2>
-    <button class="sheet-action" id="act-prep"><span style="color:var(--accent);font-size:20px">✎</span><div><div style="font-weight:700">Prep</div><div class="hint">Sermon notes, highlights, PDF export & share</div></div></button>
-    <button class="sheet-action" id="act-devo"><span style="font-size:19px">🔖</span><div><div style="font-weight:700">Add devotion</div><div class="hint">Publish a daily text or video encouragement</div></div></button>
-    <button class="sheet-action" onclick="toast('Install the Android app for direct camera recording')"><span style="font-size:19px">🎥</span><div><div style="font-weight:700">Record video</div><div class="hint">Capture a live message with your camera</div></div></button>
+    <h2 style="text-align:center;margin-bottom:14px">Share to Jehovah Ezer</h2>
+    <button class="sheet-action" id="act-prep"><span class="accent" style="display:flex;flex-shrink:0">${ICON.pencil}</span><div><div class="accent" style="font-weight:600;font-size:15.5px">Prep</div><div class="hint">Sermon notes, highlights, PDF editing, convert & share</div></div></button>
+    <button class="sheet-action" id="act-devo"><span style="color:var(--text);display:flex;flex-shrink:0">${ICON.bookmark}</span><div><div style="font-weight:600;font-size:15.5px">Add devotion</div><div class="hint">Publish a daily text or video encouragement</div></div></button>
+    <button class="sheet-action" onclick="closeModal();toast('Use the Android app for direct camera recording')"><span style="color:var(--text);display:flex;flex-shrink:0">${ICON.video}</span><div><div style="font-weight:600;font-size:15.5px">Record video</div><div class="hint">Capture a live message with your camera</div></div></button>
+    <button class="sheet-action" onclick="closeModal();toast('Use the Android app to upload recordings')"><span style="color:var(--text);display:flex;flex-shrink:0">${ICON.film}</span><div><div style="font-weight:600;font-size:15.5px">Upload video or audio</div><div class="hint">Choose a sermon recording or song from your phone</div></div></button>
+    <button class="sheet-action" onclick="closeModal();toast('Use the Android app to import from YouTube')"><span class="accent" style="display:flex;flex-shrink:0">${ICON.upload}</span><div><div class="accent" style="font-weight:600;font-size:15.5px">Import from YouTube</div><div class="hint">Paste a video link or connect a church channel</div></div></button>
+    <button class="sheet-action" onclick="closeModal();toast('Use the Android app to share photos')"><span style="color:var(--text);display:flex;flex-shrink:0">${ICON.image}</span><div><div style="font-weight:600;font-size:15.5px">Upload photo</div><div class="hint">Share fellowship photos, flyers, or announcements</div></div></button>
   `);
   document.getElementById('act-prep').onclick = () => { closeModal(); openPrep(); };
   document.getElementById('act-devo').onclick = () => { closeModal(); openNewDevotion(); };
@@ -414,19 +609,31 @@ function openBookPicker(initialBook) {
   function draw() {
     if (picked) {
       showModal(`
-        <div class="row between" style="margin-bottom:10px">
-          <button class="circle-btn" id="bp-back">‹</button>
-          <div style="text-align:center"><div style="font-size:18px;font-weight:700">${esc(picked.en)}</div><div class="muted" style="font-size:12.5px">${esc(picked.lg)}</div></div>
-          <div style="width:44px"></div>
-        </div>
         <div class="row between" style="margin-bottom:12px">
-          <span class="muted" style="font-size:14px">${picked.ch} chapters</span>
-          <button id="bp-all" style="background:none;border:none;color:var(--text);font-size:14px;font-weight:600;cursor:pointer">‹ Browse All 66 Books</button>
+          <button class="circle-btn" id="bp-back" aria-label="Back">${ICON.chevLeft}</button>
+          <div style="text-align:center"><div style="font-size:18px;font-weight:700">${esc(picked.en)}</div><div class="muted" style="font-size:12.5px">${esc(picked.lg)}</div></div>
+          <button class="circle-btn" id="bp-aa" style="font-size:15px;font-weight:700" aria-label="Text size">Aa</button>
         </div>
-        <div class="grid5">${Array.from({length:picked.ch},(_,i)=>i+1).map(c=>`<button class="pill" style="padding:0;height:42px;${picked.id===state.book.id&&c===state.chapter?'background:var(--mono-bg);color:var(--mono-fg)':''}" data-ch="${c}">${c}</button>`).join('')}</div>
+        <div class="row between" style="margin-bottom:14px">
+          <span class="muted" style="font-size:14.5px">${picked.ch} chapters</span>
+          <button id="bp-all" style="display:inline-flex;align-items:center;gap:4px;background:none;border:none;color:var(--text);font-size:14.5px;font-weight:600;cursor:pointer">${ICON.chevLeft} Browse All 66 Books</button>
+        </div>
+        <div class="grid5">${Array.from({length:picked.ch},(_,i)=>i+1).map(c=>{
+          const isCur = picked.id===state.book.id && c===state.chapter;
+          const isKey = (KEY_CHAPTERS[picked.id]||[]).includes(c);
+          return `<button class="pill" style="padding:0;height:46px;flex-direction:column;gap:2px;${isCur?'background:var(--mono-bg);color:var(--mono-fg);font-weight:700':isKey?'font-weight:700':''}" data-ch="${c}"><span>${c}</span>${isKey&&!isCur?'<span style="width:4px;height:4px;border-radius:999px;background:var(--accent-bright)"></span>':''}</button>`;
+        }).join('')}</div>
       `);
-      document.getElementById('bp-back').onclick = () => { picked=null; draw(); };
-      document.getElementById('bp-all').onclick = () => { picked=null; draw(); };
+      document.getElementById('bp-back').onclick = () => { closeModal(); state.bibleHub = true; state.tab = 'bible'; render(); window.scrollTo(0,0); };
+      document.getElementById('bp-aa').onclick = () => {
+        const cur = state.settings.bibleSize || 16;
+        const next = cur >= 20 ? 15 : cur + 1;
+        state.settings.bibleSize = next;
+        store.set('je_settings', state.settings);
+        toast(`Bible text size: ${next}px`);
+        if (state.tab === 'bible') render();
+      };
+      document.getElementById('bp-all').onclick = () => { closeModal(); state.bibleHub = true; state.tab = 'bible'; render(); window.scrollTo(0,0); };
       document.querySelectorAll('[data-ch]').forEach(el => el.onclick = () => { closeModal(); loadChapter(picked, Number(el.dataset.ch)); });
     } else {
       const ql = q.trim().toLowerCase();
@@ -438,7 +645,7 @@ function openBookPicker(initialBook) {
           <button class="chip ${ot?'active':''}" id="bp-ot" style="flex:1">Old Testament (39)</button>
           <button class="chip ${!ot?'active':''}" id="bp-nt" style="flex:1">New Testament (27)</button>
         </div>`}
-        <div class="grid2">${list.map(b=>`<button class="card" style="text-align:left;padding:11px;cursor:pointer" data-bk="${b.id}"><div style="font-weight:700;font-size:14px;color:var(--text)">${esc(b.en)}</div><div class="muted" style="font-size:11.5px">${esc(b.lg)} · ${b.ch} ch</div></button>`).join('')}</div>
+        <div class="grid2">${list.map(b=>`<button class="card" style="text-align:left;padding:12px;cursor:pointer" data-bk="${b.id}"><div style="font-weight:700;font-size:14.5px;color:var(--text)">${esc(b.en)}</div><div class="muted" style="font-size:11.5px">${esc(b.lg)} · ${b.ch} ch</div></button>`).join('')}</div>
       `);
       const inp = document.getElementById('bp-q');
       inp.oninput = e => { q = e.target.value; draw(); const i2 = document.getElementById('bp-q'); if(i2){i2.focus(); i2.setSelectionRange(q.length,q.length);} };
@@ -471,21 +678,21 @@ function openPrep(editId) {
       const words = wc(note.body), m = mins(note.body);
       root.innerHTML = `<div class="full-overlay">
         <div class="row" style="margin-bottom:10px">
-          <button class="circle-btn" id="pr-back">‹</button>
-          <span class="muted" id="pr-stats" style="flex:1;font-size:12.5px">${words} words · ~${m} min preach</span>
-          <button class="circle-btn" id="pr-exp">⇪</button>
-          <button class="circle-btn" id="pr-del">🗑</button>
+          <button class="circle-btn" id="pr-back">${ICON.chevLeft}</button>
+          <span class="muted" id="pr-stats" style="flex:1;font-size:13px">${words} words · ~${m} min preach</span>
+          <button class="circle-btn" id="pr-exp">${ICON.share}</button>
+          <button class="circle-btn" id="pr-del">${ICON.trash}</button>
         </div>
         <div style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px">
-          <input id="pr-t" class="field" value="${esc(note.title)}" placeholder="Sermon title..." style="font-size:20px;font-weight:700;background:transparent;border:none;padding:4px 0">
-          <input id="pr-s" class="field" value="${esc(note.scripture)}" placeholder="Scripture reference (e.g. Romans 8:28)" style="color:var(--accent);font-weight:600">
+          <input id="pr-t" class="field" value="${esc(note.title)}" placeholder="Sermon title..." style="font-size:22px;font-weight:700;background:transparent;padding:4px 0">
+          <input id="pr-s" class="field" value="${esc(note.scripture)}" placeholder="Scripture reference (e.g. Romans 8:28)" style="color:var(--accent-bright);font-weight:600">
           <div class="row" style="flex-wrap:wrap">
-            ${HL_COLORS.map((c,i)=>`<span class="swatch ${hlColor===i?'on':''}" data-hlc="${i}" style="width:26px;height:26px;background:${c}"></span>`).join('')}
-            <input id="pr-hi" class="search-pill" placeholder="Highlight quote..." style="flex:1;height:34px">
-            <button class="mono-btn" id="pr-ha" style="height:34px">Add</button>
+            ${HL_COLORS.map((c,i)=>`<span class="swatch ${hlColor===i?'on':''}" data-hlc="${i}" style="width:28px;height:28px;background:${c}"></span>`).join('')}
+            <input id="pr-hi" class="search-pill" placeholder="Highlight quote..." style="flex:1;height:36px">
+            <button class="mono-btn" id="pr-ha" style="height:36px">Add</button>
           </div>
-          ${note.highlights.map(h=>`<div class="hl-item" style="background:${HL_COLORS[h.color]}29"><span style="width:3px;height:18px;background:${HL_COLORS[h.color]};display:inline-block"></span><span style="flex:1">${esc(h.text)}</span></div>`).join('')}
-          <textarea id="pr-b" class="field" style="flex:1;min-height:260px;line-height:1.55" placeholder="Write your sermon outline, illustrations, and prayers...">${esc(note.body)}</textarea>
+          ${note.highlights.map(h=>`<div class="hl-item" style="background:${HL_COLORS[h.color]}26"><span style="width:3px;height:18px;background:${HL_COLORS[h.color]};display:inline-block"></span><span style="flex:1">${esc(h.text)}</span></div>`).join('')}
+          <textarea id="pr-b" class="field" style="flex:1;min-height:260px;line-height:1.58;background:transparent;padding:6px 0" placeholder="Write your sermon outline, illustrations, and prayers...">${esc(note.body)}</textarea>
         </div>
       </div>`;
       const save = () => { note.updatedAt = Date.now(); store.set('je_prep', state.prepNotes); };
@@ -509,10 +716,10 @@ function openPrep(editId) {
         const base = (note.title || 'sermon-prep').replace(/[^a-z0-9_-]/gi,'_');
         showModal(`
           <h2 style="text-align:center;margin-bottom:8px">Convert & Share</h2>
-          <button class="sheet-action" id="ex-sh"><span>⇪</span><div><div style="font-weight:700">Share text</div><div class="hint">WhatsApp, Email, Messages</div></div></button>
-          <button class="sheet-action" id="ex-md"><span>📄</span><div><div style="font-weight:700">Download Markdown (.md)</div><div class="hint">Structured outline & highlights</div></div></button>
-          <button class="sheet-action" id="ex-txt"><span>📝</span><div><div style="font-weight:700">Download Plain Text (.txt)</div><div class="hint">Simple unformatted sheet</div></div></button>
-          <button class="sheet-action" id="ex-pdf"><span>🖨</span><div><div style="font-weight:700">Print / Save as PDF</div><div class="hint">Uses iPhone/Android native PDF export</div></div></button>
+          <button class="sheet-action" id="ex-sh">${ICON.share}<div><div style="font-weight:700">Share text</div><div class="hint">WhatsApp, Email, Messages</div></div></button>
+          <button class="sheet-action" id="ex-md">${ICON.download}<div><div style="font-weight:700">Download Markdown (.md)</div><div class="hint">Structured outline & highlights</div></div></button>
+          <button class="sheet-action" id="ex-txt">${ICON.download}<div><div style="font-weight:700">Download Plain Text (.txt)</div><div class="hint">Simple unformatted sheet</div></div></button>
+          <button class="sheet-action" id="ex-pdf">${ICON.download}<div><div style="font-weight:700">Print / Save as PDF</div><div class="hint">Uses iPhone/Android native PDF export</div></div></button>
         `);
         document.getElementById('ex-sh').onclick = () => {
           const txt = `${note.title}\n${note.scripture}\n\n${note.body}`;
@@ -540,10 +747,10 @@ function openPrep(editId) {
     (!ql || n.title.toLowerCase().includes(ql) || n.scripture.toLowerCase().includes(ql) || n.body.toLowerCase().includes(ql))
   );
   root.innerHTML = `<div class="full-overlay">
-    <div class="row" style="margin-bottom:10px">
-      <button class="circle-btn" id="pl-back">‹</button>
-      <h2 style="flex:1;font-size:24px">Prep</h2>
-      <button class="circle-btn" id="pl-new" style="background:var(--accent);color:#fff;border:none;font-size:22px">+</button>
+    <div class="row" style="margin-bottom:12px">
+      <button class="circle-btn" id="pl-back">${ICON.chevLeft}</button>
+      <h2 style="flex:1;font-size:26px">Prep</h2>
+      <button class="circle-btn" id="pl-new" style="background:var(--accent);color:#fff">${ICON.plus}</button>
     </div>
     <input id="pl-q" class="search-pill" value="${esc(state.prepSearch)}" placeholder="Search sermons, scriptures, notes..." style="margin-bottom:10px">
     <div class="scroll-x" style="margin-bottom:12px">
@@ -551,7 +758,7 @@ function openPrep(editId) {
     </div>
     <div style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px">
       ${list.map(n=>`<div class="card" style="cursor:pointer" data-pid="${n.id}">
-        <div style="font-weight:700;font-size:15.5px">${esc(n.title||'Untitled Sermon Prep')}</div>
+        <div style="font-weight:700;font-size:16px">${esc(n.title||'Untitled Sermon Prep')}</div>
         ${n.scripture?`<div class="accent" style="font-size:12.5px;font-weight:600;margin-top:2px">${esc(n.scripture)}</div>`:''}
         <div class="muted" style="font-size:13px;margin-top:4px">${esc(n.body.slice(0,110))}</div>
         <div class="faint" style="font-size:11.5px;margin-top:6px">${n.category} · ${wc(n.body)}w (~${mins(n.body)}m)</div>
@@ -575,63 +782,268 @@ function render() {
   if (state.tab === 'home') {
     const latest = MESSAGES[0];
     screen.innerHTML = `
-      <div class="row between" style="cursor:pointer;margin-bottom:14px" id="hdr-wel">
-        <h1>Welcome</h1><span style="font-size:20px">${state.aboutOpen?'⌃':'⌄'}</span>
+      <div class="row between" style="cursor:pointer;margin-bottom:20px" id="hdr-wel">
+        <h1>Welcome</h1>
+        <span style="color:var(--text);display:flex">${state.aboutOpen ? ICON.chevUp : ICON.chevDown}</span>
       </div>
-      ${state.aboutOpen ? `<div class="card" style="margin-bottom:16px"><div class="accent" style="font-weight:700;margin-bottom:4px">Jehovah Ezer</div><p class="muted" style="font-size:13.5px">A home-based Fellowship holding in Magere Seeta. Come fellowship with us.</p></div>` : ''}
-      <h2 style="margin-bottom:10px">Latest Message</h2>
-      <div class="thumb" style="margin-bottom:10px"><div class="play-orb">▶</div></div>
-      <div class="row between" style="margin-bottom:22px">
-        <div>
-          <div style="font-size:17px;font-weight:700">${esc(latest.title)}</div>
-          <div class="muted" style="font-size:12.5px">${esc(latest.speaker)}  |  ${esc(latest.date)}  |  ${esc(latest.duration)}</div>
+      ${state.aboutOpen ? `<div class="card" style="margin-bottom:20px;padding:18px">
+        <div class="accent" style="font-size:11px;font-weight:700;letter-spacing:0.08em;margin-bottom:6px">ABOUT THE FELLOWSHIP</div>
+        <div style="font-size:21px;font-weight:700;letter-spacing:-0.015em;margin-bottom:6px">Jehovah Ezer</div>
+        <p class="muted" style="font-size:14px;line-height:1.45;margin-bottom:16px">A home-based Fellowship holding in Magere Seeta. Come fellowship with us.</p>
+        <div class="accent" style="font-size:11px;font-weight:700;letter-spacing:0.08em;margin-bottom:10px">PROGRAMMES</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="background:rgba(255,255,255,0.045);border-radius:14px;padding:13px 15px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+            <div><div style="font-size:15px;font-weight:700">Sunday Service</div><div class="muted" style="font-size:13px;margin-top:2px">Main Church Fellowship</div></div>
+            <div style="font-size:13px;font-weight:600;white-space:nowrap">10:00 AM – 1:00 PM</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.045);border-radius:14px;padding:13px 15px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+            <div><div style="font-size:15px;font-weight:700">Bible Studies</div><div class="muted" style="font-size:13px;margin-top:2px">Tuesday</div></div>
+            <div style="font-size:13px;font-weight:600;white-space:nowrap">6:00 PM – 8:00 PM</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.045);border-radius:14px;padding:13px 15px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+            <div><div style="font-size:15px;font-weight:700">Outreach</div><div class="muted" style="font-size:13px;margin-top:2px">Buyinja</div></div>
+            <div style="font-size:13px;font-weight:600;white-space:nowrap">Saturday</div>
+          </div>
         </div>
+      </div>` : ''}
+      <h2 style="margin-bottom:12px">Latest Message</h2>
+      <div class="thumb" style="margin-bottom:12px;border-radius:14px;background-image:url('${latest.thumb}')" onclick="toast('Tap a sermon in the Android app for full video playback')"><div class="play-orb">${ICON.playThin}</div></div>
+      <div class="row between" style="margin-bottom:28px">
+        <div style="min-width:0">
+          <div style="font-size:17.5px;font-weight:700;letter-spacing:-0.015em">${esc(latest.title)}</div>
+          <div class="muted" style="font-size:13px;margin-top:2px">${esc(latest.speaker)} &nbsp;|&nbsp; ${esc(latest.date)} &nbsp;|&nbsp; ${esc(latest.duration)}</div>
+        </div>
+        <button class="icon-btn" onclick="toast('Saved offline')" aria-label="Download">${ICON.download}</button>
       </div>
-      <div class="row between" style="margin-bottom:12px">
-        <div><h2>Devotions</h2><div class="muted" style="font-size:13px">Daily video & text encouragement</div></div>
-        <button class="mono-btn" id="btn-add-devo">+ Add</button>
+      <div class="row between" style="margin-bottom:14px">
+        <div>
+          <h2>Devotions</h2>
+          <div class="muted" style="font-size:13.5px;margin-top:2px">Daily video & text encouragement</div>
+        </div>
+        <button class="mono-btn" id="btn-add-devo">${ICON.plus}<span>Add</span></button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;flex-direction:column;gap:12px">
         ${state.devotions.map(d=>`<div class="card">
-          <div class="accent" style="font-size:11px;font-weight:700;letter-spacing:0.04em">TEXT DEVOTION · ${esc(d.scripture.toUpperCase())}</div>
-          <div style="font-size:17px;font-weight:700;margin:6px 0 4px">${esc(d.title)}</div>
-          <p class="muted" style="font-size:13.5px;line-height:1.45">${esc(d.body)}</p>
-          <div class="faint" style="font-size:12px;margin-top:8px">${esc(d.author)} · ${esc(d.date)}</div>
+          <div class="row between" style="margin-bottom:8px">
+            <div class="accent" style="font-size:11.5px;font-weight:700;letter-spacing:0.06em">TEXT DEVOTION &nbsp;·&nbsp; ${esc(d.scripture.toUpperCase())}</div>
+            <span class="muted" style="display:flex">${ICON.chevRight}</span>
+          </div>
+          <div style="font-size:17.5px;font-weight:700;margin-bottom:6px;letter-spacing:-0.01em">${esc(d.title)}</div>
+          <p class="muted line-clamp-3" style="font-size:14px;line-height:1.48">${esc(d.body)}</p>
+          <div class="faint" style="font-size:12.5px;margin-top:12px">${esc(d.author)} · ${esc(d.date)}</div>
         </div>`).join('')}
       </div>
+      <div class="devo-peek"></div>
     `;
     document.getElementById('hdr-wel').onclick = () => { state.aboutOpen = !state.aboutOpen; render(); };
     document.getElementById('btn-add-devo').onclick = () => requireAdmin(openNewDevotion);
   } else if (state.tab === 'library') {
-    const q = state.libSearch.toLowerCase();
-    const list = MESSAGES.filter(m => !q || m.title.toLowerCase().includes(q) || m.speaker.toLowerCase().includes(q));
+    const savedSet = new Set(state.savedIds);
+    const savedCount = state.savedIds.length;
+    const shown = state.libTab === 1 ? MESSAGES.filter(m => savedSet.has(m.id)) : MESSAGES;
+    let bodyHtml = '';
+    if (state.libTab === 2) {
+      bodyHtml = `<div class="card" style="text-align:center;padding:22px"><div class="muted" style="font-size:14px;line-height:1.5">Nothing downloaded yet. Tap the download icon on any message to save video, audio, or notes here.</div></div>`;
+    } else if (!shown.length) {
+      bodyHtml = `<div class="card" style="text-align:center;padding:22px"><div class="muted" style="font-size:14px;line-height:1.5">No saved messages yet. Tap the download icon on any message to save it offline.</div></div>`;
+    } else {
+      bodyHtml = shown.map((m, i) => {
+        const isSaved = savedSet.has(m.id);
+        return `<div class="lib-item">
+          <div class="thumb" style="background-image:url('${m.thumb}')" onclick="toast('Tap a sermon in the Android app for full video playback')"><div class="play-orb" style="width:58px;height:58px">${ICON.playThin}</div></div>
+          <div class="row between" style="margin-top:12px;align-items:center">
+            <div style="min-width:0;flex:1;padding-right:8px">
+              <div style="font-size:16px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${i + 1}. ${esc(m.title)}</div>
+              <div class="muted" style="font-size:13px;margin-top:4px">${esc(m.shortDate)} &nbsp;|&nbsp; ${esc(m.duration)}</div>
+            </div>
+            <div class="row" style="gap:2px;flex-shrink:0">
+              <button class="icon-btn" data-info="${m.id}" aria-label="Message info">${ICON.info}</button>
+              <button class="icon-btn" data-save="${m.id}" aria-label="${isSaved ? 'Remove saved' : 'Download'}">${isSaved ? ICON.check : ICON.download}</button>
+            </div>
+          </div>
+          <div class="muted line-clamp-2" style="font-size:13px;line-height:1.45;margin-top:7px">${esc(m.desc)}</div>
+        </div>`;
+      }).join('');
+    }
     screen.innerHTML = `
-      <h1 style="margin-bottom:12px">Library</h1>
-      <input id="lib-q" class="search-pill" value="${esc(state.libSearch)}" placeholder="Search messages, speakers..." style="margin-bottom:14px">
-      <div style="display:flex;flex-direction:column;gap:10px">
-        ${list.map(m=>`<div class="card">
-          <div class="row between"><div style="font-weight:700;font-size:15.5px">${esc(m.title)}</div><span class="faint" style="font-size:12px">${esc(m.duration)}</span></div>
-          <div class="accent" style="font-size:12.5px;font-weight:600;margin:3px 0">${esc(m.speaker)} · ${esc(m.date)}</div>
-          <div class="muted" style="font-size:13px">${esc(m.desc)}</div>
-        </div>`).join('')}
+      <h1 style="margin-bottom:3px">Library</h1>
+      <div class="muted" style="text-align:center;font-size:13.5px">${MESSAGES.length} messages · ${savedCount} saved offline</div>
+      <div class="bar-choices">
+        <button class="bar-choice ${state.libTab === 0 ? 'on' : ''}" data-ltab="0">${state.libTab === 0 ? '<span class="bar-dot"></span>' : ''}All messages</button>
+        <span class="bar-pipe red"></span>
+        <button class="bar-choice ${state.libTab === 1 ? 'on' : ''}" data-ltab="1">${state.libTab === 1 ? '<span class="bar-dot"></span>' : ''}Saved (${savedCount})</button>
+        <span class="bar-pipe green"></span>
+        <button class="bar-choice ${state.libTab === 2 ? 'on' : ''}" data-ltab="2">${state.libTab === 2 ? '<span class="bar-dot"></span>' : ''}Downloads</button>
       </div>
+      ${bodyHtml}
     `;
-    document.getElementById('lib-q').oninput = e => { state.libSearch = e.target.value; render(); };
+    document.querySelectorAll('[data-ltab]').forEach(btn => {
+      btn.onclick = () => { state.libTab = Number(btn.dataset.ltab); render(); };
+    });
+    document.querySelectorAll('[data-save]').forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.dataset.save;
+        const idx = state.savedIds.indexOf(id);
+        if (idx >= 0) {
+          state.savedIds.splice(idx, 1);
+          toast('Removed from saved');
+        } else {
+          state.savedIds.push(id);
+          toast('Saved offline');
+        }
+        store.set('je_saved', state.savedIds);
+        render();
+      };
+    });
+    document.querySelectorAll('[data-info]').forEach(btn => {
+      btn.onclick = () => {
+        const m = MESSAGES.find(x => x.id === btn.dataset.info);
+        if (!m) return;
+        const isSaved = state.savedIds.includes(m.id);
+        showModal(`<h2 style="text-align:center;margin-bottom:10px">${esc(m.title)}</h2>
+          <div class="muted" style="font-size:13px;margin-bottom:10px">${esc(m.speaker)} · ${esc(m.date)} · ${esc(m.duration)}</div>
+          <p style="font-size:14.5px;line-height:1.5;margin-bottom:16px">${esc(m.desc)}</p>
+          <button class="sheet-action" id="mi-play">${ICON.playThin}<div><div style="font-weight:700">Play message</div><div class="hint">Full video playback in Android app</div></div></button>
+          <button class="sheet-action" id="mi-save">${isSaved ? ICON.check : ICON.download}<div><div style="font-weight:700">${isSaved ? 'Saved offline' : 'Download offline'}</div><div class="hint">${isSaved ? 'Tap to remove from Saved' : 'Keep in your Saved tab'}</div></div></button>
+        `);
+        document.getElementById('mi-play').onclick = () => { closeModal(); toast('Full video playback is available in the Android app'); };
+        document.getElementById('mi-save').onclick = () => {
+          closeModal();
+          const idx = state.savedIds.indexOf(m.id);
+          if (idx >= 0) { state.savedIds.splice(idx, 1); toast('Removed from saved'); }
+          else { state.savedIds.push(m.id); toast('Saved offline'); }
+          store.set('je_saved', state.savedIds);
+          render();
+        };
+      };
+    });
+  } else if (state.tab === 'bible' && state.bibleHub) {
+    const abbr = b => b.id.replace(/^(\d)([a-z])/, (_,d,c)=>d+c.toUpperCase()).replace(/^([a-z])/, m=>m.toUpperCase()).slice(0,3);
+    const curAbbr = `${abbr(state.book)} ${state.chapter}`;
+    const q = (state.bibleHubQuery || '').trim().toLowerCase();
+    const filtered = BOOKS.filter(b => {
+      if (state.bibleTestament === 'ot' && !b.ot) return false;
+      if (state.bibleTestament === 'nt' && b.ot) return false;
+      if (!q) return true;
+      return b.en.toLowerCase().includes(q) || b.lg.toLowerCase().includes(q) || b.id.toLowerCase().includes(q);
+    });
+    const groups = [];
+    const seen = {};
+    filtered.forEach(b => {
+      if (!seen[b.cat]) { seen[b.cat] = []; groups.push([b.cat, seen[b.cat]]); }
+      seen[b.cat].push(b);
+    });
+    let hubBody = '';
+    if (state.bibleHubTab === 1) {
+      hubBody = `<div class="card" style="text-align:center;padding:22px"><div class="muted" style="font-size:14px">Tap any verse while reading to save bookmarks here.</div></div>`;
+    } else if (state.bibleHubTab === 2 && !q) {
+      hubBody = `<div class="card" style="text-align:center;padding:22px"><div class="muted" style="font-size:14px">Type a book name or reference above (e.g. John 3, Psalm 23).</div></div>`;
+    } else {
+      hubBody = `
+        <div class="bh-continue" id="bh-cont">
+          <div>
+            <div class="accent" style="font-size:11px;font-weight:700;letter-spacing:0.08em;margin-bottom:6px">CONTINUE READING</div>
+            <div style="font-size:20px;font-weight:700;letter-spacing:-0.015em">${esc(state.book.en)} ${state.chapter}</div>
+            <div class="muted" style="font-size:13.5px;margin-top:2px">${esc(state.book.lg)}</div>
+          </div>
+          <div class="bh-go">${ICON.chevRight}</div>
+        </div>
+        <div class="faint" style="font-size:11.5px;font-weight:700;letter-spacing:0.08em;margin-bottom:10px">RECENT</div>
+        <div class="scroll-x" style="margin-bottom:18px">
+          ${state.bibleRecent.map(r => {
+            const b = BOOKS.find(x => x.id === r.id);
+            return b ? `<button class="pill" data-bhrec="${b.id}:${r.ch}" style="padding:10px 16px;font-size:13.5px;font-weight:600;flex-shrink:0">${abbr(b)} ${r.ch}</button>` : '';
+          }).join('')}
+        </div>
+        <div class="row" style="gap:8px;margin-bottom:20px">
+          <button class="chip ${state.bibleTestament==='all'?'active':''}" data-bhtest="all" style="flex:1;padding:11px 0;font-weight:700">All (66)</button>
+          <button class="chip ${state.bibleTestament==='ot'?'active':''}" data-bhtest="ot" style="flex:1;padding:11px 0;font-weight:600">Old (39)</button>
+          <button class="chip ${state.bibleTestament==='nt'?'active':''}" data-bhtest="nt" style="flex:1;padding:11px 0;font-weight:600">New (27)</button>
+        </div>
+        ${groups.map(([cat, list]) => `
+          <div class="faint" style="font-size:11.5px;font-weight:700;letter-spacing:0.08em;margin:14px 0 8px">${cat}</div>
+          ${list.map(b => `
+            <button class="bh-book" data-bhbook="${b.id}">
+              <span class="bh-abbr">${abbr(b)}</span>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:16px;font-weight:600;display:flex;align-items:center;gap:6px">${esc(b.en)}${(KEY_CHAPTERS[b.id]||[]).length?'<span style="width:6px;height:6px;border-radius:999px;background:var(--accent-bright);display:inline-block"></span>':''}</div>
+                <div class="muted" style="font-size:13px;margin-top:2px">${esc(b.lg)}</div>
+              </div>
+              <span class="muted" style="font-size:13px;flex-shrink:0">${b.ch} ch</span>
+              <span class="muted" style="display:flex;flex-shrink:0">${ICON.chevRight}</span>
+            </button>
+          `).join('')}
+        `).join('')}
+      `;
+    }
+    screen.innerHTML = `
+      <div class="row between" style="margin-bottom:6px">
+        <div class="row" style="gap:6px">
+          <button class="st-back" id="bh-back" aria-label="Back">${ICON.chevLeft}</button>
+          <h1>Bible</h1>
+        </div>
+        <button class="pill" id="bh-cur" style="padding:8px 14px;font-size:13.5px;font-weight:600;gap:4px">${curAbbr} <span style="display:flex;width:16px">${ICON.chevRight}</span></button>
+      </div>
+      <div class="muted" style="font-size:13.5px;margin-bottom:14px">English &amp; Luganda (Bayibuli Entukuvu)</div>
+      <div class="st-search-wrap" style="margin-bottom:12px">
+        <span class="muted" style="display:flex">${ICON.searchThin}</span>
+        <input id="bh-q" value="${esc(state.bibleHubQuery||'')}" placeholder="Jump to John 3:16 or search">
+      </div>
+      <div class="bar-choices">
+        <button class="bar-choice ${state.bibleHubTab===0?'on':''}" data-bhtab="0">${state.bibleHubTab===0?'<span class="bar-dot"></span>':''}Books</button>
+        <span class="bar-pipe red"></span>
+        <button class="bar-choice ${state.bibleHubTab===1?'on':''}" data-bhtab="1">${state.bibleHubTab===1?'<span class="bar-dot"></span>':''}Saved</button>
+        <span class="bar-pipe green"></span>
+        <button class="bar-choice ${state.bibleHubTab===2?'on':''}" data-bhtab="2">${state.bibleHubTab===2?'<span class="bar-dot"></span>':''}Search</button>
+      </div>
+      ${hubBody}
+    `;
+    document.getElementById('bh-back').onclick = () => { state.bibleHub = false; render(); };
+    document.getElementById('bh-cur').onclick = () => { state.bibleHub = false; render(); };
+    const cont = document.getElementById('bh-cont');
+    if (cont) cont.onclick = () => { state.bibleHub = false; render(); };
+    document.getElementById('bh-q').oninput = e => {
+      state.bibleHubQuery = e.target.value;
+      render();
+      const inp = document.getElementById('bh-q');
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    };
+    document.getElementById('bh-q').onkeydown = e => {
+      if (e.key === 'Enter') {
+        const val = e.target.value.trim().toLowerCase();
+        const m = val.match(/^([1-3]?\s*[a-z]+)\s+(\d+)/);
+        if (m) {
+          const bk = BOOKS.find(x => x.en.toLowerCase().startsWith(m[1].trim()) || x.id.toLowerCase() === m[1].trim());
+          if (bk) { loadChapter(bk, Math.max(1, Math.min(bk.ch, Number(m[2])))); }
+        }
+      }
+    };
+    document.querySelectorAll('[data-bhtab]').forEach(el => el.onclick = () => { state.bibleHubTab = Number(el.dataset.bhtab); render(); });
+    document.querySelectorAll('[data-bhtest]').forEach(el => el.onclick = () => { state.bibleTestament = el.dataset.bhtest; render(); });
+    document.querySelectorAll('[data-bhrec]').forEach(el => el.onclick = () => {
+      const [id, ch] = el.dataset.bhrec.split(':');
+      const bk = BOOKS.find(x => x.id === id);
+      if (bk) loadChapter(bk, Number(ch));
+    });
+    document.querySelectorAll('[data-bhbook]').forEach(el => el.onclick = () => {
+      const bk = BOOKS.find(x => x.id === el.dataset.bhbook);
+      if (bk) openBookPicker(bk);
+    });
   } else if (state.tab === 'bible') {
     const refLabel = (state.settings.lang === 'LUG' ? state.book.lg : state.book.en) + ' ' + state.chapter;
     screen.innerHTML = `
-      <div class="row" style="margin-bottom:16px">
-        <button class="pill" id="b-ref" style="max-width:52%"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(refLabel)}</span> ⌄</button>
+      <div class="row" style="margin-bottom:18px;gap:8px">
+        <button class="pill" id="b-ref" style="max-width:54%"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(refLabel)}</span> ${ICON.chevDown}</button>
         <div style="flex:1"></div>
-        <button class="pill" id="b-lang" style="font-size:13px;padding:0 12px">${esc(state.settings.lang)}</button>
-        <button class="circle-btn" id="b-src">🔍</button>
+        <button class="pill" id="b-lang" style="font-size:13px;padding:0 13px;font-weight:700">${esc(state.settings.lang)}</button>
+        <button class="circle-btn" id="b-src" aria-label="Search Bible">${ICON.searchThin}</button>
       </div>
-      <div class="accent" style="font-size:12px;font-weight:700;letter-spacing:0.06em">${esc(state.book.cat)}</div>
-      <h1 style="font-size:34px;margin:2px 0">${esc(state.book.en)}</h1>
-      <div class="muted" style="font-size:14px;margin-bottom:18px">${esc(state.book.lg)} · Chapter ${state.chapter}</div>
+      <div class="accent" style="font-size:12px;font-weight:700;letter-spacing:0.08em">${esc(state.book.cat)}</div>
+      <h1 style="font-size:36px;margin:4px 0">${esc(state.book.en)}</h1>
+      <div class="muted" style="font-size:14.5px;margin-bottom:20px">${esc(state.book.lg)} · Chapter ${state.chapter}</div>
       ${state.bibleLoading ? `<p class="muted">Loading ${esc(state.book.en)} ${state.chapter}...</p>`
         : state.bibleError ? `<p class="muted">${esc(state.bibleError)}</p>`
-        : state.verses.map(v=>`<div class="verse"><span class="verse-num">${v.n}</span><span>${esc(v.t)}</span></div>`).join('')}
+        : state.verses.map(v=>{ const lg = state.settings.lang!=='English' ? LUGANDA_VERSES[`${state.book.id}:${state.chapter}:${v.n}`] : ''; const sz = state.settings.bibleSize||16; return `<div class="verse"><span class="verse-num">${v.n}</span><div><div style="font-size:${sz}px">${esc(v.t)}</div>${lg?`<div class="muted" style="font-size:${sz-1}px;margin-top:6px;padding-left:10px;line-height:1.5">${esc(lg)}</div>`:''}</div></div>`; }).join('')}
     `;
     document.getElementById('b-ref').onclick = () => openBookPicker(state.book);
     document.getElementById('b-src').onclick = () => openBookPicker(null);
@@ -641,36 +1053,220 @@ function render() {
       render();
     };
   } else if (state.tab === 'settings') {
-    screen.innerHTML = `
-      <div class="row" style="margin-bottom:18px"><button class="circle-btn" id="st-back">‹</button><h1>Appearance</h1></div>
-      <div class="card" style="margin-bottom:12px">
-        <div style="font-weight:700;margin-bottom:4px">Theme</div>
-        <div class="muted" style="font-size:13px;margin-bottom:10px">Dark, AMOLED black, or Warm Paper: ${state.settings.theme}.</div>
-        <div class="row">${['Dark','AMOLED','Warm Paper'].map(t=>`<button class="chip ${state.settings.theme===t?'active':''}" style="flex:1" data-thm="${t}">${t}</button>`).join('')}</div>
-      </div>
-      <div class="card" style="margin-bottom:12px">
-        <div style="font-weight:700;margin-bottom:4px">Accent shade</div>
-        <div class="muted" style="font-size:13px;margin-bottom:10px">Applies to active icons, buttons, and highlights.</div>
-        <div class="scroll-x">${ACCENTS.map(hex=>`<span class="swatch ${state.settings.accent===hex?'on':''}" data-acc="${hex}" style="background:${hex}">${state.settings.accent===hex?'<span style="color:#fff;font-size:13px">✓</span>':''}</span>`).join('')}</div>
-      </div>
-      <div class="card" style="margin-bottom:12px">
-        <div style="font-weight:700;margin-bottom:4px">Ambient background</div>
-        <div class="muted" style="font-size:13px;margin-bottom:10px">Soft gradient wash behind pages & sheets. None keeps sheets monochrome.</div>
-        <div class="scroll-x">${Object.keys(GRADIENTS).map(k=>`<span class="swatch ${state.settings.gradient===k?'on':''}" data-grd="${k}" style="background:${GRADIENTS[k]||'var(--surface2)'}">${state.settings.gradient===k?'<span style="color:#fff;font-size:13px">✓</span>':''}</span>`).join('')}</div>
-      </div>
-      <div class="card">
-        <div style="font-weight:700;margin-bottom:4px">Jehovah Ezer Web App (iOS & Android)</div>
-        <div class="muted" style="font-size:13px">On iPhone: tap Safari Share → Add to Home Screen for the full-screen app icon.</div>
-      </div>
-    `;
-    document.getElementById('st-back').onclick = () => { state.tab='home'; render(); };
-    document.querySelectorAll('[data-thm]').forEach(el => el.onclick = () => { state.settings.theme = el.dataset.thm; render(); });
-    document.querySelectorAll('[data-acc]').forEach(el => el.onclick = () => { state.settings.accent = el.dataset.acc; render(); });
-    document.querySelectorAll('[data-grd]').forEach(el => el.onclick = () => { state.settings.gradient = el.dataset.grd; render(); });
+    const p = state.settingsPanel || 'root';
+    const s = state.settings;
+    const saveS = () => store.set('je_settings', state.settings);
+    const rowHtml = (ico, title, sub, panel) => `
+      <button class="st-row" data-spanel="${panel}">
+        <span class="st-row-ico">${ico}</span>
+        <div class="st-row-txt">
+          <div class="st-row-title">${title}</div>
+          <div class="st-row-sub">${sub}</div>
+        </div>
+        <span class="muted" style="display:flex;flex-shrink:0">${ICON.chevRight}</span>
+      </button>`;
+
+    if (p === 'root') {
+      const q = (state.settingsSearch || '').trim().toLowerCase();
+      const g1 = [
+        [ICON.user, 'Account', 'Sign in or create a Jehovah Ezer account', 'account'],
+        [ICON.video, 'YouTube Channel', s.ytChannel || 'Connect channel to pull videos into Library', 'youtube'],
+        [ICON.lock, 'Admin Lock', s.adminLocked ? 'Locked · Protects uploads & deletes' : 'Off · Protect uploads & deletes', 'admin']
+      ];
+      const g2 = [
+        [ICON.church, 'Home screen', 'Built-in sections and featured devotional card', 'home'],
+        [ICON.palette, 'Appearance', 'Theme, accent, nav bar, glass & active tab style', 'appearance']
+      ];
+      const g3 = [
+        [ICON.playThin, 'Playback', s.dataSaver ? `Data Saver ON (${s.saverRes}) · Resolution` : 'Streaming resolution & Data Saver', 'playback'],
+        [ICON.download, 'Downloads', 'Quality, Wi-Fi rule and saved notes', 'downloads'],
+        [ICON.bibleFlat, 'Bible', 'Default language (English & Luganda)', 'bible']
+      ];
+      const g4 = [
+        [ICON.refresh, 'Check for updates', 'Web App · Auto-updates on refresh', 'updates'],
+        [ICON.smartphone, 'Install on phone', 'Add to Home Screen for full-screen app icon', 'install']
+      ];
+      const filt = arr => !q ? arr : arr.filter(x => x[1].toLowerCase().includes(q) || x[2].toLowerCase().includes(q));
+      const grp = arr => {
+        const items = filt(arr);
+        return items.length ? `<div class="st-group">${items.map(x => rowHtml(...x)).join('')}</div>` : '';
+      };
+      screen.innerHTML = `
+        <h1 style="margin-bottom:16px">Settings</h1>
+        <div class="st-search-wrap">
+          <span class="muted" style="display:flex">${ICON.searchThin}</span>
+          <input id="st-q" value="${esc(state.settingsSearch || '')}" placeholder="Search settings">
+        </div>
+        ${grp(g1)}${grp(g2)}${grp(g3)}${grp(g4)}
+      `;
+      document.getElementById('st-q').oninput = e => {
+        state.settingsSearch = e.target.value;
+        render();
+        const inp = document.getElementById('st-q');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      };
+      document.querySelectorAll('[data-spanel]').forEach(el => {
+        el.onclick = () => {
+          const target = el.dataset.spanel;
+          if (target === 'updates') {
+            toast('Checking for updates…');
+            setTimeout(() => toast('You\'re on the latest web build (v5)'), 600);
+          } else {
+            state.settingsPanel = target;
+            render();
+            window.scrollTo(0, 0);
+          }
+        };
+      });
+    } else {
+      const titles = {
+        account: 'Account', youtube: 'YouTube Channel', admin: 'Admin Lock',
+        home: 'Home screen', appearance: 'Appearance', playback: 'Playback',
+        downloads: 'Downloads', bible: 'Bible', install: 'Install on phone'
+      };
+      let inner = '';
+      if (p === 'appearance') {
+        inner = `
+          <div class="st-sec">
+            <div style="font-weight:700;font-size:16px;margin-bottom:4px">Theme</div>
+            <div class="muted" style="font-size:13px;margin-bottom:12px">Dark, AMOLED black, or Warm Paper: ${s.theme}.</div>
+            <div class="row">${['Dark','AMOLED','Warm Paper'].map(t=>`<button class="chip ${s.theme===t?'active':''}" style="flex:1" data-thm="${t}">${t}</button>`).join('')}</div>
+          </div>
+          <div class="st-sec">
+            <div style="font-weight:700;font-size:16px;margin-bottom:4px">Accent shade</div>
+            <div class="muted" style="font-size:13px;margin-bottom:12px">Applies to active icons, buttons, and highlights.</div>
+            <div class="scroll-x">${ACCENTS.map(hex=>`<span class="swatch ${s.accent===hex?'on':''}" data-acc="${hex}" style="background:${hex}">${s.accent===hex?'<span style="color:#fff;font-size:13px">✓</span>':''}</span>`).join('')}</div>
+          </div>
+          <div class="st-sec">
+            <div style="font-weight:700;font-size:16px;margin-bottom:4px">Ambient background</div>
+            <div class="muted" style="font-size:13px;margin-bottom:12px">Soft gradient wash behind content pages.</div>
+            <div class="scroll-x">${Object.keys(GRADIENTS).map(k=>`<span class="swatch ${s.gradient===k?'on':''}" data-grd="${k}" style="background:${GRADIENTS[k]||'var(--surface2)'}">${s.gradient===k?'<span style="color:#fff;font-size:13px">✓</span>':''}</span>`).join('')}</div>
+          </div>
+          <div class="st-sec">
+            <div class="row between">
+              <div><div style="font-weight:600;font-size:15.5px">Large message cards</div><div class="muted" style="font-size:13px;margin-top:2px">16:9 WatchHub cards in Library</div></div>
+              <button class="toggle ${s.largeCards?'on':''}" data-tog="largeCards"></button>
+            </div>
+          </div>
+          <div class="st-sec">
+            <div class="row between">
+              <div><div style="font-weight:600;font-size:15.5px">Film grain texture</div><div class="muted" style="font-size:13px;margin-top:2px">Subtle WatchHub matte depth on dark surfaces</div></div>
+              <button class="toggle ${s.grain?'on':''}" data-tog="grain"></button>
+            </div>
+          </div>`;
+      } else if (p === 'account') {
+        inner = `
+          <div class="st-sec">
+            <div style="font-weight:700;font-size:16px;margin-bottom:4px">Jehovah Ezer Account</div>
+            <div class="muted" style="font-size:13.5px;line-height:1.45;margin-bottom:14px">Sync sermons, devotions, and sermon prep across Android and iPhone.</div>
+            <button class="primary-btn" onclick="toast('Cloud accounts coming soon')">Sign in / Create account</button>
+          </div>
+          <div class="st-sec">
+            <div style="font-weight:600;font-size:15.5px;margin-bottom:3px">Upload account</div>
+            <div class="muted" style="font-size:13.5px">Connected on Android admin device</div>
+          </div>`;
+      } else if (p === 'youtube') {
+        inner = `
+          <div class="st-sec">
+            <div style="font-weight:700;font-size:16px;margin-bottom:4px">YouTube Channel</div>
+            <div class="muted" style="font-size:13.5px;line-height:1.45;margin-bottom:12px">Paste your church YouTube channel handle or link to sync new uploads into Library.</div>
+            <input id="yt-inp" class="field" value="${esc(s.ytChannel||'')}" placeholder="@JehovahEzerChurch" style="margin-bottom:12px">
+            <button class="primary-btn" id="yt-save">Save Channel</button>
+          </div>`;
+      } else if (p === 'admin') {
+        inner = `
+          <div class="st-sec">
+            <div class="row between">
+              <div><div style="font-weight:600;font-size:15.5px">Admin Lock</div><div class="muted" style="font-size:13px;margin-top:2px">Protects uploads, devotions & deletes</div></div>
+              <button class="toggle ${s.adminLocked?'on':''}" data-tog="adminLocked"></button>
+            </div>
+          </div>
+          <div class="st-sec">
+            <div style="font-weight:600;font-size:15.5px;margin-bottom:8px">Auto-lock timeout</div>
+            <div class="row">${['1 min','5 min','15 min','Never'].map(v=>`<button class="chip ${s.autoLock===v?'active':''}" style="flex:1" data-alock="${v}">${v}</button>`).join('')}</div>
+          </div>`;
+      } else if (p === 'home') {
+        inner = `
+          <div class="st-sec">
+            <div class="row between">
+              <div><div style="font-weight:600;font-size:15.5px">Featured this month card</div><div class="muted" style="font-size:13px;margin-top:2px">Show highlighted devotion on Home</div></div>
+              <button class="toggle ${s.featuredCard?'on':''}" data-tog="featuredCard"></button>
+            </div>
+          </div>`;
+      } else if (p === 'playback') {
+        inner = `
+          <div class="st-sec">
+            <div class="row between">
+              <div><div style="font-weight:600;font-size:15.5px">Data Saver mode</div><div class="muted" style="font-size:13px;margin-top:2px">Lower streaming bitrate on mobile data</div></div>
+              <button class="toggle ${s.dataSaver?'on':''}" data-tog="dataSaver"></button>
+            </div>
+          </div>
+          <div class="st-sec">
+            <div style="font-weight:600;font-size:15.5px;margin-bottom:10px">Streaming resolution</div>
+            <div class="row">${['1080p','720p','480p','360p'].map(r=>`<button class="chip ${s.streamRes===r?'active':''}" style="flex:1" data-sres="${r}">${r}</button>`).join('')}</div>
+          </div>
+          <div class="st-sec">
+            <div style="font-weight:600;font-size:15.5px;margin-bottom:10px">Data Saver resolution</div>
+            <div class="row">${['480p','360p','240p'].map(r=>`<button class="chip ${s.saverRes===r?'active':''}" style="flex:1" data-dres="${r}">${r}</button>`).join('')}</div>
+          </div>`;
+      } else if (p === 'downloads') {
+        inner = `
+          <div class="st-sec">
+            <div style="font-weight:600;font-size:15.5px;margin-bottom:10px">Preferred download resolution</div>
+            <div class="row">${['1080p','720p','480p'].map(r=>`<button class="chip ${s.dlRes===r?'active':''}" style="flex:1" data-dlres="${r}">${r}</button>`).join('')}</div>
+          </div>
+          <div class="st-sec">
+            <div class="row between">
+              <div><div style="font-weight:600;font-size:15.5px">Download on Wi-Fi only</div><div class="muted" style="font-size:13px;margin-top:2px">Pause offline downloads on mobile data</div></div>
+              <button class="toggle ${s.wifiOnly?'on':''}" data-tog="wifiOnly"></button>
+            </div>
+          </div>
+          <div class="st-sec">
+            <button class="sheet-action" style="padding:4px 0" onclick="state.savedIds=[];store.set('je_saved',[]);toast('Cleared saved items')"><span class="accent">${ICON.trash}</span><div><div style="font-weight:600">Clear saved messages</div><div class="hint">Removes offline bookmarks in this browser</div></div></button>
+          </div>`;
+      } else if (p === 'bible') {
+        inner = `
+          <div class="st-sec">
+            <div style="font-weight:600;font-size:15.5px;margin-bottom:4px">Default Scripture language</div>
+            <div class="muted" style="font-size:13px;margin-bottom:12px">Choose how chapters open by default.</div>
+            <div class="row">${['ENG | LUG','English','Luganda'].map(l=>`<button class="chip ${s.lang===l?'active':''}" style="flex:1" data-blang="${l}">${l}</button>`).join('')}</div>
+          </div>`;
+      } else if (p === 'install') {
+        inner = `
+          <div class="st-sec">
+            <div style="font-weight:700;font-size:16px;margin-bottom:6px">iPhone (Safari)</div>
+            <div class="muted" style="font-size:14px;line-height:1.5">Tap the Share button at the bottom of Safari, scroll down, and tap <b>Add to Home Screen</b> for the full-screen Jehovah Ezer app icon.</div>
+          </div>
+          <div class="st-sec">
+            <div style="font-weight:700;font-size:16px;margin-bottom:6px">Android (Chrome)</div>
+            <div class="muted" style="font-size:14px;line-height:1.5">Tap the menu icon (⋮) and choose <b>Install app</b> or <b>Add to Home screen</b>.</div>
+          </div>`;
+      }
+
+      screen.innerHTML = `
+        <div class="row" style="margin-bottom:18px;gap:6px">
+          <button class="st-back" id="st-back" aria-label="Back">${ICON.chevLeft}</button>
+          <h1>${titles[p] || 'Settings'}</h1>
+        </div>
+        ${inner}
+      `;
+      document.getElementById('st-back').onclick = () => { state.settingsPanel = 'root'; render(); window.scrollTo(0, 0); };
+      document.querySelectorAll('[data-thm]').forEach(el => el.onclick = () => { s.theme = el.dataset.thm; saveS(); render(); });
+      document.querySelectorAll('[data-acc]').forEach(el => el.onclick = () => { s.accent = el.dataset.acc; saveS(); render(); });
+      document.querySelectorAll('[data-grd]').forEach(el => el.onclick = () => { s.gradient = el.dataset.grd; saveS(); render(); });
+      document.querySelectorAll('[data-tog]').forEach(el => el.onclick = () => { const k = el.dataset.tog; s[k] = !s[k]; saveS(); render(); });
+      document.querySelectorAll('[data-alock]').forEach(el => el.onclick = () => { s.autoLock = el.dataset.alock; saveS(); render(); });
+      document.querySelectorAll('[data-sres]').forEach(el => el.onclick = () => { s.streamRes = el.dataset.sres; saveS(); render(); });
+      document.querySelectorAll('[data-dres]').forEach(el => el.onclick = () => { s.saverRes = el.dataset.dres; saveS(); render(); });
+      document.querySelectorAll('[data-dlres]').forEach(el => el.onclick = () => { s.dlRes = el.dataset.dlres; saveS(); render(); });
+      document.querySelectorAll('[data-blang]').forEach(el => el.onclick = () => { s.lang = el.dataset.blang; saveS(); render(); });
+      const ytSave = document.getElementById('yt-save');
+      if (ytSave) ytSave.onclick = () => { s.ytChannel = document.getElementById('yt-inp').value.trim(); saveS(); toast('Channel saved'); render(); };
+    }
   }
 }
 
-document.querySelectorAll('.nav-wrap [data-tab]').forEach(el => el.onclick = () => { state.tab = el.dataset.tab; render(); });
+document.querySelectorAll('.nav-wrap [data-tab]').forEach(el => el.onclick = () => { if (el.dataset.tab === 'settings') state.settingsPanel = 'root'; state.tab = el.dataset.tab; render(); });
 document.querySelector('[data-action="plus"]').onclick = () => requireAdmin(openPlusSheet);
 
 render();
