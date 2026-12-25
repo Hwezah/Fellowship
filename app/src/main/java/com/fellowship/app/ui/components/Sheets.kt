@@ -62,6 +62,8 @@ fun BottomSheet(
     leading: (@Composable () -> Unit)? = null,
     tight: Boolean = false,
     rail: Color? = null,
+    subtitle: String? = null,
+    centerTitle: Boolean = false,
     contentPadding: Dp = 20.dp,
     content: @Composable () -> Unit
 ) {
@@ -194,14 +196,28 @@ fun BottomSheet(
                             Lc(icon = L.drawable.lucide_ic_asterisk, tint = rail, size = 28.dp)
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text(
-                            text = title,
-                            style = Type.title.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = if (hasSide) TextAlign.Start else TextAlign.Center,
-                            modifier = Modifier.weight(1f)
-                        )
+                        val align = if (centerTitle || !hasSide) TextAlign.Center else TextAlign.Start
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = if (centerTitle || !hasSide) Alignment.CenterHorizontally else Alignment.Start
+                        ) {
+                            Text(
+                                text = title,
+                                style = Type.title.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = align
+                            )
+                            if (!subtitle.isNullOrBlank()) {
+                                Text(
+                                    text = subtitle,
+                                    style = Type.meta.copy(color = Ink.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = align
+                                )
+                            }
+                        }
                         if (trailing != null) {
                             Spacer(Modifier.width(8.dp))
                             trailing()

@@ -193,62 +193,66 @@ fun BibleScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Book & Chapter reference selector pill
-                    Tap(
-                        onClick = {
-                            pickerBook = activeBook
-                            showPickerSheet = true
-                        },
-                        modifier = Modifier.weight(1f, fill = false),
-                        shape = RoundedCornerShape(50)
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .height(48.dp)
-                                .background(Ink.surface2).grain()
-                                .padding(start = 14.dp, end = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        // Book & Chapter reference selector pill (takes all remaining space before ellipsizing)
+                        Tap(
+                            onClick = {
+                                pickerBook = activeBook
+                                showPickerSheet = true
+                            },
+                            modifier = Modifier.weight(1f, fill = false),
+                            shape = RoundedCornerShape(50)
                         ) {
-                            Text(
-                                text = "${if (langMode == BibleLangMode.LUGANDA) activeBook.luganda else activeBook.english} $activeChapter",
-                                style = Type.label.copy(color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            Lc(icon = L.drawable.lucide_ic_chevron_down, tint = Ink.text, size = 22.dp)
+                            Row(
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .background(Ink.surface2).grain()
+                                    .padding(start = 14.dp, end = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "${if (langMode == BibleLangMode.LUGANDA) activeBook.luganda else activeBook.english} $activeChapter",
+                                    style = Type.label.copy(color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                Lc(icon = L.drawable.lucide_ic_chevron_down, tint = Ink.text, size = 22.dp)
+                            }
+                        }
+
+                        // Language cycle pill
+                        Tap(
+                            onClick = {
+                                val entries = BibleLangMode.entries
+                                langMode = entries[(entries.indexOf(langMode) + 1) % entries.size]
+                            },
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .background(Ink.surface).grain()
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = when (langMode) {
+                                        BibleLangMode.ENGLISH -> "ENG"
+                                        BibleLangMode.LUGANDA -> "LUG"
+                                        BibleLangMode.BOTH -> "ENG | LUG"
+                                    },
+                                    style = Type.label.copy(color = Ink.text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
-
-                    // Language cycle pill
-                    Tap(
-                        onClick = {
-                            val entries = BibleLangMode.entries
-                            langMode = entries[(entries.indexOf(langMode) + 1) % entries.size]
-                        },
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .height(48.dp)
-                                .background(Ink.surface).grain()
-                                .padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = when (langMode) {
-                                    BibleLangMode.ENGLISH -> "ENG"
-                                    BibleLangMode.LUGANDA -> "LUG"
-                                    BibleLangMode.BOTH -> "ENG | LUG"
-                                },
-                                style = Type.label.copy(color = Ink.text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
-                                maxLines = 1
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.weight(1f))
 
                     // Browse / Search button
                     Tap(
@@ -1371,10 +1375,13 @@ private fun BookChapterPickerSheet(
     var search by remember { mutableStateOf("") }
     var testament by remember { mutableStateOf(if (initialBook?.oldTestament == false) 1 else 0) } // 0 = Old, 1 = New
 
-    val title = selectedBook?.let { "${it.english} · ${it.luganda}" } ?: "Select Book"
+    val title = selectedBook?.english ?: "Select Book"
+    val subtitle = selectedBook?.luganda
 
     BottomSheet(
         title = title,
+        subtitle = subtitle,
+        centerTitle = selectedBook != null,
         leading = if (selectedBook != null) {
             {
                 Tap(onClick = { selectedBook = null }, shape = CircleShape) {
@@ -1408,25 +1415,27 @@ private fun BookChapterPickerSheet(
             val bundledChapters = remember(currentBook.id) { BibleData.availableChaptersForBook(currentBook.id) }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = "${currentBook.chapters} chapters",
-                        style = Type.meta
+                        style = Type.meta.copy(fontSize = 14.5.sp, color = Ink.muted)
                     )
                     Tap(onClick = { selectedBook = null }, shape = RoundedCornerShape(50)) {
                         Row(
                             modifier = Modifier
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 19.dp)
+                            Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 23.dp)
                             Text(
                                 text = "Browse All 66 Books",
-                                style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold)
+                                style = Type.meta.copy(color = Ink.text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
                             )
                         }
                     }
