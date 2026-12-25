@@ -21,6 +21,7 @@ import com.fellowship.app.ui.theme.*
 fun UploadSheet(
     youtubeAccountEmail: String?,
     onDismiss: () -> Unit,
+    onOpenPrep: () -> Unit,
     onRecordVideo: () -> Unit,
     onPickVideoOrAudio: () -> Unit,
     onPickPhoto: () -> Unit,
@@ -81,10 +82,20 @@ fun UploadSheet(
         }
     } else {
         BottomSheet(
-            title = "Share to Fellowship",
+            title = "Share to Jehovah Ezer",
             onDismiss = onDismiss,
             contentPadding = 0.dp
         ) {
+            SheetAction(
+                label = "Prep",
+                hint = "Sermon notes, highlights, PDF editing, convert & share",
+                icon = L.drawable.lucide_ic_pencil,
+                tint = Ink.accent,
+                onClick = {
+                    onDismiss()
+                    onOpenPrep()
+                }
+            )
             SheetAction(
                 label = "Record video",
                 hint = "Capture a live message with your camera",

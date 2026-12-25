@@ -77,6 +77,7 @@ import com.fellowship.app.ui.screens.LibraryScreen
 import com.fellowship.app.ui.screens.SearchScreen
 import com.fellowship.app.ui.screens.MessagesScreen
 import com.fellowship.app.ui.screens.SettingsScreen
+import com.fellowship.app.ui.screens.PrepScreen
 import com.fellowship.app.ui.screens.UploadSheet
 import com.fellowship.app.ui.theme.*
 import com.fellowship.app.update.AutoUpdater
@@ -109,6 +110,9 @@ class MainActivity : ComponentActivity() {
                 val context = LocalContext.current
                 var settings by remember { mutableStateOf(SettingsStore.load(context)) }
                 FellowshipTheme(settings = settings) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.fellowship.app.ui.components.LocalSheetGradient provides (settings.bgGradient != "None")
+                    ) {
                     FellowshipApp(
                         settings = settings,
                         onUpdateSettings = { updated ->
@@ -116,6 +120,7 @@ class MainActivity : ComponentActivity() {
                             SettingsStore.save(context, updated)
                         }
                     )
+                    }
                 }
             }
         } catch (t: Throwable) {
@@ -156,7 +161,7 @@ class MainActivity : ComponentActivity() {
             setPadding(36, 96, 36, 48)
         }
         val title = android.widget.TextView(this).apply {
-            text = "Fellowship Crash Log"
+            text = "Jehovah Ezer Crash Log"
             setTextColor(android.graphics.Color.parseColor("#FF4B6E"))
             textSize = 20f
             setPadding(0, 0, 0, 16)
@@ -213,6 +218,7 @@ private fun FellowshipApp(
     var isSettingsOpen by remember { mutableStateOf(false) }
     var activeMessage by remember { mutableStateOf(messages.first()) }
     var showUploadSheet by remember { mutableStateOf(false) }
+    var isPrepOpen by remember { mutableStateOf(false) }
     var showEntrySplash by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         if (showEntrySplash) {
@@ -223,9 +229,10 @@ private fun FellowshipApp(
     var actionMessage by remember { mutableStateOf<MessageItem?>(null) }
 
     BackHandler(
-        enabled = showUploadSheet || actionMessage != null || isSettingsOpen || selectedTab != NavTab.HOME
+        enabled = isPrepOpen || showUploadSheet || actionMessage != null || isSettingsOpen || selectedTab != NavTab.HOME
     ) {
         when {
+            isPrepOpen -> isPrepOpen = false
             showUploadSheet -> showUploadSheet = false
             actionMessage != null -> actionMessage = null
             isSettingsOpen -> isSettingsOpen = false
@@ -520,10 +527,18 @@ private fun FellowshipApp(
         }
     }
 
+    if (isPrepOpen) {
+        PrepScreen(
+            onBack = { isPrepOpen = false },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+
     if (showUploadSheet) {
         UploadSheet(
             youtubeAccountEmail = youtubeAccount,
             onDismiss = { showUploadSheet = false },
+            onOpenPrep = { isPrepOpen = true },
             onRecordVideo = {
                 val granted = ContextCompat.checkSelfPermission(
                     context,

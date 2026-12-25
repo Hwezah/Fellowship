@@ -45,7 +45,7 @@ import com.composables.icons.lucide.R as L
 import com.fellowship.app.ui.theme.*
 import kotlin.math.roundToInt
 
-val LocalSheetGradient = compositionLocalOf { true }
+val LocalSheetGradient = compositionLocalOf { false }
 
 val SHEET_FACE: Color
     get() = if (Ink.isDark) Ink.surface else lerp(Ink.bg, Color.White, 0.9f)

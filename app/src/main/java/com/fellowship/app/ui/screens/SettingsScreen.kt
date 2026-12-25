@@ -125,7 +125,7 @@ fun SettingsScreen(
                 SettingsEntryItem(
                     L.drawable.lucide_ic_user,
                     "Account",
-                    if (signedInEmail == null) "Sign in or create a Fellowship account" else "Signed in: $signedInEmail",
+                    if (signedInEmail == null) "Sign in or create a Jehovah Ezer account" else "Signed in: $signedInEmail",
                     SettingsPanel.ACCOUNT
                 ),
                 SettingsEntryItem(
@@ -194,7 +194,7 @@ fun SettingsScreen(
             when (activePanel) {
                 SettingsPanel.ACCOUNT -> {
                     Section(
-                        title = "Fellowship Account",
+                        title = "Jehovah Ezer Account",
                         hint = if (signedInEmail == null) "Sign in to sync messages, notes, and saved Bible verses." else "Signed in as $signedInEmail"
                     ) {
                         Box(
@@ -291,7 +291,7 @@ fun SettingsScreen(
                                         YouTubeChannelSync.disconnect(context)
                                         onYouTubeSynced(emptyList())
                                         channelInput = ""
-                                        statusText = "Disconnected. Local Fellowship messages remain available."
+                                        statusText = "Disconnected. Local Jehovah Ezer messages remain available."
                                         Toast.makeText(context, "YouTube channel disconnected", Toast.LENGTH_SHORT).show()
                                     },
                                     modifier = Modifier.weight(1f),
@@ -594,7 +594,7 @@ fun SettingsScreen(
                     }
                 }
                 SettingsPanel.UPDATES -> {
-                    var statusText by remember { mutableStateOf("Tap below to check GitHub for a newer Fellowship build.") }
+                    var statusText by remember { mutableStateOf("Tap below to check GitHub for a newer Jehovah Ezer build.") }
                     Section(
                         title = "Phone auto-updates",
                         hint = statusText
@@ -649,7 +649,7 @@ fun SettingsScreen(
         var emailInput by remember { mutableStateOf("") }
         var passwordInput by remember { mutableStateOf("") }
         BottomSheet(
-            title = "Sign in to Fellowship",
+            title = "Sign in to Jehovah Ezer",
             onDismiss = { showAuthSheet = false },
             rail = Ink.accent
         ) {

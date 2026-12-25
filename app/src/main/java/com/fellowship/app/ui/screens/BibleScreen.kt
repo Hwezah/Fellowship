@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -193,10 +194,9 @@ fun BibleScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
+                    Box(
                         modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        contentAlignment = Alignment.CenterStart
                     ) {
                         // Book & Chapter reference selector pill (takes all remaining space before ellipsizing)
                         Tap(
@@ -204,7 +204,6 @@ fun BibleScreen(
                                 pickerBook = activeBook
                                 showPickerSheet = true
                             },
-                            modifier = Modifier.weight(1f, fill = false),
                             shape = RoundedCornerShape(50)
                         ) {
                             Row(
@@ -225,32 +224,32 @@ fun BibleScreen(
                                 Lc(icon = L.drawable.lucide_ic_chevron_down, tint = Ink.text, size = 22.dp)
                             }
                         }
+                    }
 
-                        // Language cycle pill
-                        Tap(
-                            onClick = {
-                                val entries = BibleLangMode.entries
-                                langMode = entries[(entries.indexOf(langMode) + 1) % entries.size]
-                            },
-                            shape = RoundedCornerShape(50)
+                    // Language cycle pill (right next to search)
+                    Tap(
+                        onClick = {
+                            val entries = BibleLangMode.entries
+                            langMode = entries[(entries.indexOf(langMode) + 1) % entries.size]
+                        },
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .height(48.dp)
+                                .background(Ink.surface).grain()
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .background(Ink.surface).grain()
-                                    .padding(horizontal = 12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = when (langMode) {
-                                        BibleLangMode.ENGLISH -> "ENG"
-                                        BibleLangMode.LUGANDA -> "LUG"
-                                        BibleLangMode.BOTH -> "ENG | LUG"
-                                    },
-                                    style = Type.label.copy(color = Ink.text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
-                                    maxLines = 1
-                                )
-                            }
+                            Text(
+                                text = when (langMode) {
+                                    BibleLangMode.ENGLISH -> "ENG"
+                                    BibleLangMode.LUGANDA -> "LUG"
+                                    BibleLangMode.BOTH -> "ENG | LUG"
+                                },
+                                style = Type.label.copy(color = Ink.text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
+                                maxLines = 1
+                            )
                         }
                     }
 
@@ -1440,6 +1439,12 @@ private fun BookChapterPickerSheet(
                         }
                     }
                 }
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                 val rows = (1..currentBook.chapters).chunked(5)
                 rows.forEach { row ->
                     Row(
@@ -1486,6 +1491,7 @@ private fun BookChapterPickerSheet(
                         }
                     }
                 }
+                }
             }
         } else {
             val q = search.trim().lowercase()
@@ -1510,6 +1516,12 @@ private fun BookChapterPickerSheet(
                         onPick = { testament = it }
                     )
                 }
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                 val rows = books.chunked(2)
                 rows.forEach { pair ->
                     Row(
@@ -1554,6 +1566,7 @@ private fun BookChapterPickerSheet(
                             Spacer(Modifier.weight(1f))
                         }
                     }
+                }
                 }
             }
         }

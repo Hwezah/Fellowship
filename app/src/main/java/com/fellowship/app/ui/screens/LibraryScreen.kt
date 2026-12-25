@@ -542,7 +542,7 @@ fun LibraryScreen(
             BottomSheet(title = f.name, onDismiss = { finishedOptions = null }, contentPadding = 0.dp) {
                 if (isMedia) {
                     SheetAction(
-                        label = "Play in Fellowship",
+                        label = "Play in Jehovah Ezer",
                         hint = "Internal player",
                         icon = L.drawable.lucide_ic_play,
                         onClick = {

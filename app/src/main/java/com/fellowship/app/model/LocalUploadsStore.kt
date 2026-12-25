@@ -82,7 +82,7 @@ object LocalUploadsStore {
                 "Document" -> R.drawable.demo_thumb_4
                 else -> R.drawable.demo_thumb_2
             },
-            description = "Added directly to Fellowship ($displayName).",
+            description = "Added directly to Jehovah Ezer ($displayName).",
             videoUrl = if (destFile.exists() && destFile.length() > 0L) Uri.fromFile(destFile).toString() else uri.toString(),
             isLocalDemo = false
         )
@@ -102,7 +102,7 @@ object LocalUploadsStore {
             date = todayLabel(),
             duration = "Video",
             thumbnailRes = R.drawable.demo_thumb_1,
-            description = "Recorded directly in the Fellowship app.",
+            description = "Recorded directly in the Jehovah Ezer app.",
             videoUrl = Uri.fromFile(target).toString(),
             isLocalDemo = false
         )

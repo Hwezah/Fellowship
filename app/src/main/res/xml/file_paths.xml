@@ -3,4 +3,5 @@
     <external-path name="public_downloads" path="Download/Fellowship/" />
     <external-files-path name="downloads" path="Download/" />
     <cache-path name="camera_cache" path="recordings/" />
+    <cache-path name="prep_exports" path="prep_exports/" />
 </paths>

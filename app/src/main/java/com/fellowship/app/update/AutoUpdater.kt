@@ -137,7 +137,7 @@ object AutoUpdater {
         _isDownloading.value = true
 
         val request = DownloadManager.Request(Uri.parse(info.downloadUrl))
-            .setTitle("Fellowship Update")
+            .setTitle("Jehovah Ezer Update")
             .setDescription(info.releaseName)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, UPDATE_FILE_NAME)
