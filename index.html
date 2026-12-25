@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Jehovah Ezer</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jehovah Ezer">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-512.png">
+<style>
+  :root {
+    --bg: #000000;
+    --surface: #141416;
+    --surface2: #1e1e22;
+    --text: #f5f5f7;
+    --muted: #a8a8b3;
+    --faint: #6e6e78;
+    --stroke: rgba(255,255,255,0.12);
+    --accent: #781317;
+    --on-accent: #ffffff;
+    --mono-bg: #ffffff;
+    --mono-fg: #111111;
+    --sheet-wash: none;
+    --ambient: none;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  #app {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    display: flex; flex-direction: column;
+  }
+  #ambient-layer {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background: var(--ambient);
+  }
+  main {
+    position: relative; z-index: 1;
+    flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 98px);
+  }
+  h1 { margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em; }
+  h2 { margin: 0; font-size: 21px; font-weight: 700; }
+  p { margin: 0; }
+  button, input, textarea { font-family: inherit; }
+  .card {
+    background: var(--surface); border-radius: 14px;
+    padding: 15px; border: 1px solid var(--stroke);
+  }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .between { justify-content: space-between; }
+  .pill {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 44px; padding: 0 14px; border-radius: 999px;
+    background: var(--surface2); color: var(--text); border: 1px solid var(--stroke);
+    font-size: 14.5px; font-weight: 600; cursor: pointer;
+  }
+  .circle-btn {
+    width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--stroke);
+    background: var(--surface2); color: var(--text);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    flex-shrink: 0;
+  }
+  .mono-btn {
+    background: var(--mono-bg); color: var(--mono-fg); border: none;
+    height: 36px; padding: 0 14px; border-radius: 999px; font-weight: 700; font-size: 13.5px; cursor: pointer;
+  }
+  .primary-btn {
+    width: 100%; height: 48px; border-radius: 11px; border: none;
+    background: var(--mono-bg); color: var(--mono-fg);
+    font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .field {
+    width: 100%; background: var(--surface2); color: var(--text);
+    border: 1px solid var(--stroke); border-radius: 10px;
+    padding: 12px; font-size: 14.5px; outline: none;
+  }
+  .field::placeholder { color: var(--faint); }
+  .search-pill {
+    width: 100%; height: 42px; border-radius: 999px; border: 1px solid var(--stroke);
+    background: var(--surface2); color: var(--text); padding: 0 16px; font-size: 14px; outline: none;
+  }
+  /* Split Pill Bottom Nav */
+  .nav-wrap {
+    position: fixed; left: 16px; right: 16px;
+    bottom: calc(env(safe-area-inset-bottom) + 10px);
+    z-index: 20; display: flex; align-items: center; gap: 10px;
+  }
+  .nav-pill {
+    flex: 1; height: 60px; border-radius: 999px;
+    background: rgba(20,20,22,0.94); border: 1px solid var(--stroke);
+    display: flex; align-items: center; padding: 5px; backdrop-filter: blur(18px);
+  }
+  .nav-item {
+    flex: 1; height: 48px; border-radius: 999px; border: none; background: transparent;
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; opacity: 0.85;
+  }
+  .nav-item.active { background: var(--mono-bg); color: var(--mono-fg); opacity: 1; }
+  .settings-orb {
+    width: 60px; height: 60px; border-radius: 999px;
+    background: rgba(20,20,22,0.94); border: 1px solid var(--stroke);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    cursor: pointer; flex-shrink: 0; backdrop-filter: blur(18px);
+  }
+  .stripe { width: 22px; height: 3px; border-radius: 999px; }
+  /* Bottom Sheet */
+  .scrim {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(0,0,0,0.58); display: flex; align-items: flex-end; justify-content: center;
+  }
+  .sheet {
+    width: 100%; max-width: 560px; max-height: 82vh;
+    background: var(--surface); border-top-left-radius: 18px; border-top-right-radius: 18px;
+    border-top: 1px solid var(--stroke);
+    display: flex; flex-direction: column; overflow: hidden;
+    padding-bottom: calc(env(safe-area-inset-bottom) + 12px);
+    background-image: var(--sheet-wash);
+  }
+  .handle { width: 38px; height: 4px; border-radius: 999px; background: var(--stroke); margin: 10px auto 6px; flex-shrink: 0; }
+  .sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 18px 16px; }
+  .sheet-action {
+    width: 100%; background: transparent; border: none; color: var(--text);
+    display: flex; align-items: center; gap: 14px; padding: 12px 4px; text-align: left; cursor: pointer;
+  }
+  .sheet-action .hint { font-size: 12.5px; color: var(--muted); }
+  .thumb {
+    width: 100%; aspect-ratio: 16/9; border-radius: 14px;
+    background: linear-gradient(135deg, #0a304e, #030a12);
+    display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden;
+  }
+  .play-orb {
+    width: 58px; height: 58px; border-radius: 999px;
+    background: rgba(0,0,0,0.42); display: flex; align-items: center; justify-content: center; color: #fff;
+  }
+  .chip {
+    height: 32px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--stroke);
+    background: var(--surface2); color: var(--text); font-size: 12.5px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  .chip.active { background: var(--mono-bg); color: var(--mono-fg); border-color: transparent; }
+  .swatch {
+    width: 34px; height: 34px; border-radius: 999px; border: 2px solid transparent;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+  }
+  .swatch.on { border-color: var(--text); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .verse { display: flex; gap: 10px; margin-bottom: 14px; line-height: 1.55; }
+  .verse-num { color: var(--accent); font-weight: 700; font-size: 12px; min-width: 22px; text-align: right; padding-top: 3px; }
+  .muted { color: var(--muted); }
+  .faint { color: var(--faint); }
+  .accent { color: var(--accent); }
+  .hidden { display: none !important; }
+  .full-overlay {
+    position: fixed; inset: 0; z-index: 35; background: var(--bg);
+    display: flex; flex-direction: column;
+    padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px);
+  }
+  .scroll-x { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  .scroll-x::-webkit-scrollbar { display: none; }
+  .hl-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
+  .toast {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(env(safe-area-inset-bottom) + 84px);
+    background: var(--surface2); color: var(--text); border: 1px solid var(--stroke);
+    padding: 9px 16px; border-radius: 999px; font-size: 13px; z-index: 60;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="ambient-layer"></div>
+  <main id="screen"></main>
+  <div class="nav-wrap" id="nav-bar">
+    <div class="nav-pill">
+      <button class="nav-item active" data-tab="home" aria-label="Home">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/><path d="M12 3v3"/></svg>
+      </button>
+      <button class="nav-item" data-tab="library" aria-label="Library">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M8 19V5"/><path d="M12 19V5"/><path d="M16 5l4 14"/></svg>
+      </button>
+      <button class="nav-item" data-action="plus" aria-label="Add">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="nav-item" data-tab="bible" aria-label="Bible">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M12 6v7M9.5 8.5h5"/></svg>
+      </button>
+    </div>
+    <button class="settings-orb" data-tab="settings" aria-label="Appearance Settings">
+      <span class="stripe" style="background:#00c896"></span>
+      <span class="stripe" style="background:#ffb703"></span>
+      <span class="stripe" style="background:#ef476f"></span>
+    </button>
+  </div>
+</div>
+
+<div id="modal-root"></div>
+<div id="overlay-root"></div>
+<div id="toast-root"></div>
+
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+const BOOKS = [
+  ['gen','Genesis','Olubereberye','LAW',50,1],['exo','Exodus','Okuva','LAW',40,1],
+  ['lev','Leviticus','Ebyabaleevi','LAW',27,1],['num','Numbers','Okubala','LAW',36,1],
+  ['deu','Deuteronomy','Ekyamateeka','LAW',34,1],['jos','Joshua','Yoswa','HISTORY',24,1],
+  ['jdg','Judges','Ekyabalamuzi','HISTORY',21,1],['rut','Ruth','Luusi','HISTORY',4,1],
+  ['1sa','1 Samuel','1 Samwiri','HISTORY',31,1],['2sa','2 Samuel','2 Samwiri','HISTORY',24,1],
+  ['1ki','1 Kings','1 Bassekabaka','HISTORY',22,1],['2ki','2 Kings','2 Bassekabaka','HISTORY',25,1],
+  ['1ch','1 Chronicles','1 Ebyomumirembe','HISTORY',29,1],['2ch','2 Chronicles','2 Ebyomumirembe','HISTORY',36,1],
+  ['ezr','Ezra','Ezera','HISTORY',10,1],['neh','Nehemiah','Nekkemiya','HISTORY',13,1],
+  ['est','Esther','Eseza','HISTORY',10,1],['job','Job','Yobu','POETRY',42,1],
+  ['psa','Psalms','Zabbuli','POETRY',150,1],['pro','Proverbs','Engero','POETRY',31,1],
+  ['ecc','Ecclesiastes','Omubuulizi','POETRY',12,1],['sng','Song of Solomon','Oluyimba lwa Sulemaani','POETRY',8,1],
+  ['isa','Isaiah','Isaaya','PROPHECY',66,1],['jer','Jeremiah','Yeremiya','PROPHECY',52,1],
+  ['lam','Lamentations','Okukungubaga','PROPHECY',5,1],['ezk','Ezekiel','Ezekyeri','PROPHECY',48,1],
+  ['dan','Daniel','Danyeri','PROPHECY',12,1],['hos','Hosea','Koseya','PROPHECY',14,1],
+  ['jol','Joel','Yoweeri','PROPHECY',3,1],['amo','Amos','Amosi','PROPHECY',9,1],
+  ['oba','Obadiah','Obadiya','PROPHECY',1,1],['jon','Jonah','Yona','PROPHECY',4,1],
+  ['mic','Micah','Mikka','PROPHECY',7,1],['nam','Nahum','Nakumu','PROPHECY',3,1],
+  ['hab','Habakkuk','Kaabakuuku','PROPHECY',3,1],['zep','Zephaniah','Zeffaniya','PROPHECY',3,1],
+  ['hag','Haggai','Kaggayi','PROPHECY',2,1],['zec','Zechariah','Zekkaliya','PROPHECY',14,1],
+  ['mal','Malachi','Malaki','PROPHECY',4,1],
+  ['mat','Matthew','Matayo','GOSPEL',28,0],['mrk','Mark','Makko','GOSPEL',16,0],
+  ['luk','Luke','Lukka','GOSPEL',24,0],['jhn','John','Yokaana','GOSPEL',21,0],
+  ['act','Acts',"Ebikolwa by'Abatume",'HISTORY',28,0],['rom','Romans','Abaruumi','LETTER',16,0],
+  ['1co','1 Corinthians','1 Abakkolinso','LETTER',16,0],['2co','2 Corinthians','2 Abakkolinso','LETTER',13,0],
+  ['gal','Galatians','Abaggalatiya','LETTER',6,0],['eph','Ephesians','Abaefeso','LETTER',6,0],
+  ['php','Philippians','Abafiripi','LETTER',4,0],['col','Colossians','Abakkolosaayi','LETTER',4,0],
+  ['1th','1 Thessalonians','1 Abasessalonika','LETTER',5,0],['2th','2 Thessalonians','2 Abasessalonika','LETTER',3,0],
+  ['1ti','1 Timothy','1 Timoseewo','LETTER',6,0],['2ti','2 Timothy','2 Timoseewo','LETTER',4,0],
+  ['tit','Titus','Tito','LETTER',3,0],['phm','Philemon','Firemooni','LETTER',1,0],
+  ['heb','Hebrews','Abaebbulaniya','LETTER',13,0],['jas','James','Yakobo','LETTER',5,0],
+  ['1pe','1 Peter','1 Peetero','LETTER',5,0],['2pe','2 Peter','2 Peetero','LETTER',3,0],
+  ['1jn','1 John','1 Yokaana','LETTER',5,0],['2jn','2 John','2 Yokaana','LETTER',1,0],
+  ['3jn','3 John','3 Yokaana','LETTER',1,0],['jud','Jude','Yuda','LETTER',1,0],
+  ['rev','Revelation','Okubikkulirwa','PROPHECY',22,0]
+].map(([id,en,lg,cat,ch,ot])=>({id,en,lg,cat,ch,ot:!!ot}));
+
+const MESSAGES = [
+  { id:'m1', title:'Walking in Grace Together', speaker:'Elder David', date:'December 20, 2026', duration:'27:38', desc:'Anchoring our families in truth, prayer, and steady fellowship through every season.' },
+  { id:'m2', title:'Our Helper in Every Season', speaker:'Pastor Penny', date:'December 13, 2026', duration:'34:12', desc:'A reflection on Psalm 121 and lifting our eyes toward God\'s unfailing faithfulness.' },
+  { id:'m3', title:'Rooted in the Word', speaker:'Elder Mark', date:'December 6, 2026', duration:'29:45', desc:'Building daily habits of Scripture reading, prayer, and encouragement in Magere Seeta.' }
+];
+
+const ACCENTS = ['#781317','#059669','#e64a19','#d97706','#b45309','#a46874','#6b7438'];
+const GRADIENTS = {
+  'None': null,
+  'Blue': 'linear-gradient(150deg, rgba(10,90,150,0.28), rgba(4,10,18,0.04))',
+  'Sunset': 'linear-gradient(150deg, rgba(255,94,58,0.18), rgba(224,64,251,0.10), transparent)',
+  'Ocean': 'linear-gradient(150deg, rgba(0,180,255,0.18), rgba(91,92,230,0.10), transparent)',
+  'Aurora': 'linear-gradient(150deg, rgba(0,230,118,0.16), rgba(41,121,255,0.10), transparent)',
+  'Berry': 'linear-gradient(150deg, rgba(255,45,135,0.18), rgba(124,77,255,0.10), transparent)',
+  'Solar': 'linear-gradient(150deg, rgba(255,61,0,0.18), rgba(255,234,0,0.08), transparent)'
+};
+const HL_COLORS = ['#f6d55c','#56c596','#5dade2','#e57373'];
+const HL_NAMES = ['Gold','Green','Blue','Red'];
+const PREP_CATS = ['Sermon','Study','Outline','Illustration','Prayer'];
+
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+};
+
+const state = {
+  tab: 'home',
+  aboutOpen: false,
+  settings: store.get('je_settings', { theme:'AMOLED', accent:'#781317', gradient:'None', lang:'ENG | LUG' }),
+  devotions: store.get('je_devos', [{
+    id:'d1', title:'Quiet Strength for Today', scripture:'Isaiah 40:31',
+    body:'Before the rush of the day begins, take two quiet minutes to hand your schedule to God. Renewal rarely comes from doing more — it comes from trusting the One who carries you.',
+    author:'Elder David', date:'Dec 24, 2026', type:'Text block'
+  }]),
+  prepNotes: store.get('je_prep', [{
+    id:'p1', title:'Sunday Sermon Prep', scripture:'Psalm 121:1-2', category:'Sermon',
+    body:'# Opening\nWelcome the church family and introduce today\'s theme: Our Helper.\n\n# Main Points\n• God watches over us even in quiet seasons\n• Lifting our eyes shifts fear into faith\n• Practical prayer for the week ahead',
+    highlights:[{ id:'h1', text:'My help comes from the LORD, the Maker of heaven and earth.', color:0 }],
+    updatedAt: Date.now()
+  }]),
+  book: BOOKS.find(b => b.id === 'jhn'),
+  chapter: 1,
+  verses: [],
+  bibleLoading: false,
+  bibleError: null,
+  adminUnlocked: sessionStorage.getItem('je_admin') === '1',
+  libSearch: '',
+  prepSearch: '',
+  prepCat: 'All'
+};
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function toast(msg) {
+  const r = document.getElementById('toast-root');
+  r.innerHTML = `<div class="toast">${esc(msg)}</div>`;
+  setTimeout(() => { r.innerHTML = ''; }, 2400);
+}
+function applyTheme() {
+  const root = document.documentElement.style;
+  const s = state.settings;
+  const light = s.theme === 'Warm Paper';
+  root.setProperty('--bg', light ? '#f5f1eb' : (s.theme === 'AMOLED' ? '#000000' : '#0d0d0f'));
+  root.setProperty('--surface', light ? '#ffffff' : '#141416');
+  root.setProperty('--surface2', light ? '#eae4db' : '#1e1e22');
+  root.setProperty('--text', light ? '#161412' : '#f5f5f7');
+  root.setProperty('--muted', light ? '#5e5850' : '#a8a8b3');
+  root.setProperty('--faint', light ? '#8a837a' : '#6e6e78');
+  root.setProperty('--stroke', light ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.12)');
+  root.setProperty('--mono-bg', light ? '#161412' : '#ffffff');
+  root.setProperty('--mono-fg', light ? '#ffffff' : '#111111');
+  root.setProperty('--accent', s.accent);
+  root.setProperty('--ambient', (!light && s.gradient !== 'None' && GRADIENTS[s.gradient]) ? GRADIENTS[s.gradient] : 'none');
+  // Pure monochrome sheets when Ambient background is "None"
+  root.setProperty('--sheet-wash', (!light && s.gradient !== 'None') ? `linear-gradient(180deg, ${s.accent}24, transparent 42%)` : 'none');
+  store.set('je_settings', s);
+}
+
+async function loadChapter(book, ch) {
+  state.book = book; state.chapter = ch;
+  state.bibleLoading = true; state.bibleError = null;
+  if (state.tab === 'bible') render();
+  try {
+    const res = await fetch(`https://bible-api.com/${encodeURIComponent(book.en + ' ' + ch)}`);
+    const data = await res.json();
+    state.verses = (data.verses || []).map(v => ({ n: v.verse, t: (v.text || '').replace(/\n/g,' ').trim() }));
+  } catch {
+    state.bibleError = `Offline — connect to load ${book.en} ${ch}.`;
+  }
+  state.bibleLoading = false;
+  if (state.tab === 'bible') render();
+}
+
+function requireAdmin(cb) {
+  if (state.adminUnlocked) return cb();
+  showModal(`
+    <h2 style="text-align:center;margin-bottom:6px">Admin Unlock</h2>
+    <p class="muted" style="font-size:13.5px;text-align:center;margin-bottom:14px">Enter the admin password to manage content.</p>
+    <input id="adm-pw" class="field" type="password" placeholder="Password" style="margin-bottom:10px">
+    <p id="adm-err" style="color:#ef476f;font-size:12.5px;min-height:18px;margin-bottom:8px"></p>
+    <button class="primary-btn" id="adm-go">Unlock</button>
+  `);
+  document.getElementById('adm-go').onclick = () => {
+    const val = document.getElementById('adm-pw').value.trim();
+    if (val === 'J3hovahEz3r!') {
+      state.adminUnlocked = true; sessionStorage.setItem('je_admin', '1');
+      closeModal(); cb();
+    } else {
+      document.getElementById('adm-err').textContent = 'Incorrect admin password';
+    }
+  };
+}
+
+function showModal(html) {
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `<div class="scrim" id="scrim"><div class="sheet"><div class="handle"></div><div class="sheet-body">${html}</div></div></div>`;
+  document.getElementById('scrim').onclick = e => { if (e.target.id === 'scrim') closeModal(); };
+}
+function closeModal() { document.getElementById('modal-root').innerHTML = ''; }
+
+function openPlusSheet() {
+  showModal(`
+    <h2 style="text-align:center;margin-bottom:10px">Share to Jehovah Ezer</h2>
+    <button class="sheet-action" id="act-prep"><span style="color:var(--accent);font-size:20px">✎</span><div><div style="font-weight:700">Prep</div><div class="hint">Sermon notes, highlights, PDF export & share</div></div></button>
+    <button class="sheet-action" id="act-devo"><span style="font-size:19px">🔖</span><div><div style="font-weight:700">Add devotion</div><div class="hint">Publish a daily text or video encouragement</div></div></button>
+    <button class="sheet-action" onclick="toast('Install the Android app for direct camera recording')"><span style="font-size:19px">🎥</span><div><div style="font-weight:700">Record video</div><div class="hint">Capture a live message with your camera</div></div></button>
+  `);
+  document.getElementById('act-prep').onclick = () => { closeModal(); openPrep(); };
+  document.getElementById('act-devo').onclick = () => { closeModal(); openNewDevotion(); };
+}
+
+function openNewDevotion() {
+  let type = 'Text block';
+  showModal(`
+    <h2 style="text-align:center;margin-bottom:12px">New Devotion</h2>
+    <div class="row between" style="margin-bottom:12px">
+      <button class="chip active" id="dt-txt" style="flex:1">• Text block</button>
+      <button class="chip" id="dt-vid" style="flex:1">Video block</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <input id="dv-title" class="field" placeholder="Title (e.g. Peace in the Storm)">
+      <input id="dv-script" class="field" placeholder="Scripture reference (optional, e.g. John 14:27)">
+      <textarea id="dv-body" class="field" rows="4" placeholder="Write today's devotion text..."></textarea>
+      <input id="dv-author" class="field" value="Pastor Penny" placeholder="Pastor Penny">
+      <button class="primary-btn" id="dv-pub">Publish Devotion</button>
+    </div>
+  `);
+  document.getElementById('dt-txt').onclick = () => { type='Text block'; document.getElementById('dt-txt').classList.add('active'); document.getElementById('dt-vid').classList.remove('active'); };
+  document.getElementById('dt-vid').onclick = () => { type='Video block'; document.getElementById('dt-vid').classList.add('active'); document.getElementById('dt-txt').classList.remove('active'); };
+  document.getElementById('dv-pub').onclick = () => {
+    const title = document.getElementById('dv-title').value.trim() || 'Daily Encouragement';
+    const scripture = document.getElementById('dv-script').value.trim() || 'Psalm 23:1';
+    const body = document.getElementById('dv-body').value.trim();
+    const author = document.getElementById('dv-author').value.trim() || 'Pastor Penny';
+    const date = new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+    state.devotions.unshift({ id:'d_'+Date.now(), title, scripture, body, author, date, type });
+    store.set('je_devos', state.devotions);
+    closeModal(); state.tab = 'home'; render(); toast('Devotion published');
+  };
+}
+
+function openBookPicker(initialBook) {
+  let picked = initialBook || null, ot = initialBook ? (initialBook.ot ? 1 : 0) : 1, q = '';
+  function draw() {
+    if (picked) {
+      showModal(`
+        <div class="row between" style="margin-bottom:10px">
+          <button class="circle-btn" id="bp-back">‹</button>
+          <div style="text-align:center"><div style="font-size:18px;font-weight:700">${esc(picked.en)}</div><div class="muted" style="font-size:12.5px">${esc(picked.lg)}</div></div>
+          <div style="width:44px"></div>
+        </div>
+        <div class="row between" style="margin-bottom:12px">
+          <span class="muted" style="font-size:14px">${picked.ch} chapters</span>
+          <button id="bp-all" style="background:none;border:none;color:var(--text);font-size:14px;font-weight:600;cursor:pointer">‹ Browse All 66 Books</button>
+        </div>
+        <div class="grid5">${Array.from({length:picked.ch},(_,i)=>i+1).map(c=>`<button class="pill" style="padding:0;height:42px;${picked.id===state.book.id&&c===state.chapter?'background:var(--mono-bg);color:var(--mono-fg)':''}" data-ch="${c}">${c}</button>`).join('')}</div>
+      `);
+      document.getElementById('bp-back').onclick = () => { picked=null; draw(); };
+      document.getElementById('bp-all').onclick = () => { picked=null; draw(); };
+      document.querySelectorAll('[data-ch]').forEach(el => el.onclick = () => { closeModal(); loadChapter(picked, Number(el.dataset.ch)); });
+    } else {
+      const ql = q.trim().toLowerCase();
+      const list = BOOKS.filter(b => (ql ? (b.en.toLowerCase().includes(ql)||b.lg.toLowerCase().includes(ql)) : (ot ? b.ot : !b.ot)));
+      showModal(`
+        <h2 style="margin-bottom:10px">Select Book</h2>
+        <input id="bp-q" class="search-pill" value="${esc(q)}" placeholder="Filter books..." style="margin-bottom:10px">
+        ${ql ? '' : `<div class="row between" style="margin-bottom:10px">
+          <button class="chip ${ot?'active':''}" id="bp-ot" style="flex:1">Old Testament (39)</button>
+          <button class="chip ${!ot?'active':''}" id="bp-nt" style="flex:1">New Testament (27)</button>
+        </div>`}
+        <div class="grid2">${list.map(b=>`<button class="card" style="text-align:left;padding:11px;cursor:pointer" data-bk="${b.id}"><div style="font-weight:700;font-size:14px;color:var(--text)">${esc(b.en)}</div><div class="muted" style="font-size:11.5px">${esc(b.lg)} · ${b.ch} ch</div></button>`).join('')}</div>
+      `);
+      const inp = document.getElementById('bp-q');
+      inp.oninput = e => { q = e.target.value; draw(); const i2 = document.getElementById('bp-q'); if(i2){i2.focus(); i2.setSelectionRange(q.length,q.length);} };
+      if(!ql){
+        document.getElementById('bp-ot').onclick = () => { ot=1; draw(); };
+        document.getElementById('bp-nt').onclick = () => { ot=0; draw(); };
+      }
+      document.querySelectorAll('[data-bk]').forEach(el => el.onclick = () => { picked = BOOKS.find(x=>x.id===el.dataset.bk); draw(); });
+    }
+  }
+  draw();
+}
+
+function wc(t){ return (t||'').trim().split(/\s+/).filter(Boolean).length; }
+function mins(t){ const n=wc(t); return n===0?0:Math.max(1,Math.ceil(n/130)); }
+function downloadFile(name, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url), 1000);
+}
+
+function openPrep(editId) {
+  const root = document.getElementById('overlay-root');
+  if (editId) {
+    const note = state.prepNotes.find(n => n.id === editId);
+    if (!note) return openPrep();
+    let hlColor = 0;
+    function drawEd() {
+      const words = wc(note.body), m = mins(note.body);
+      root.innerHTML = `<div class="full-overlay">
+        <div class="row" style="margin-bottom:10px">
+          <button class="circle-btn" id="pr-back">‹</button>
+          <span class="muted" id="pr-stats" style="flex:1;font-size:12.5px">${words} words · ~${m} min preach</span>
+          <button class="circle-btn" id="pr-exp">⇪</button>
+          <button class="circle-btn" id="pr-del">🗑</button>
+        </div>
+        <div style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px">
+          <input id="pr-t" class="field" value="${esc(note.title)}" placeholder="Sermon title..." style="font-size:20px;font-weight:700;background:transparent;border:none;padding:4px 0">
+          <input id="pr-s" class="field" value="${esc(note.scripture)}" placeholder="Scripture reference (e.g. Romans 8:28)" style="color:var(--accent);font-weight:600">
+          <div class="row" style="flex-wrap:wrap">
+            ${HL_COLORS.map((c,i)=>`<span class="swatch ${hlColor===i?'on':''}" data-hlc="${i}" style="width:26px;height:26px;background:${c}"></span>`).join('')}
+            <input id="pr-hi" class="search-pill" placeholder="Highlight quote..." style="flex:1;height:34px">
+            <button class="mono-btn" id="pr-ha" style="height:34px">Add</button>
+          </div>
+          ${note.highlights.map(h=>`<div class="hl-item" style="background:${HL_COLORS[h.color]}29"><span style="width:3px;height:18px;background:${HL_COLORS[h.color]};display:inline-block"></span><span style="flex:1">${esc(h.text)}</span></div>`).join('')}
+          <textarea id="pr-b" class="field" style="flex:1;min-height:260px;line-height:1.55" placeholder="Write your sermon outline, illustrations, and prayers...">${esc(note.body)}</textarea>
+        </div>
+      </div>`;
+      const save = () => { note.updatedAt = Date.now(); store.set('je_prep', state.prepNotes); };
+      document.getElementById('pr-back').onclick = () => openPrep();
+      document.getElementById('pr-t').oninput = e => { note.title = e.target.value; save(); };
+      document.getElementById('pr-s').oninput = e => { note.scripture = e.target.value; save(); };
+      document.getElementById('pr-b').oninput = e => {
+        note.body = e.target.value; save();
+        document.getElementById('pr-stats').textContent = `${wc(note.body)} words · ~${mins(note.body)} min preach`;
+      };
+      document.querySelectorAll('[data-hlc]').forEach(el => el.onclick = () => { hlColor = Number(el.dataset.hlc); drawEd(); });
+      document.getElementById('pr-ha').onclick = () => {
+        const v = document.getElementById('pr-hi').value.trim();
+        if (v) { note.highlights.push({id:'h_'+Date.now(), text:v, color:hlColor}); save(); drawEd(); }
+      };
+      document.getElementById('pr-del').onclick = () => {
+        state.prepNotes = state.prepNotes.filter(n => n.id !== note.id);
+        store.set('je_prep', state.prepNotes); openPrep();
+      };
+      document.getElementById('pr-exp').onclick = () => {
+        const base = (note.title || 'sermon-prep').replace(/[^a-z0-9_-]/gi,'_');
+        showModal(`
+          <h2 style="text-align:center;margin-bottom:8px">Convert & Share</h2>
+          <button class="sheet-action" id="ex-sh"><span>⇪</span><div><div style="font-weight:700">Share text</div><div class="hint">WhatsApp, Email, Messages</div></div></button>
+          <button class="sheet-action" id="ex-md"><span>📄</span><div><div style="font-weight:700">Download Markdown (.md)</div><div class="hint">Structured outline & highlights</div></div></button>
+          <button class="sheet-action" id="ex-txt"><span>📝</span><div><div style="font-weight:700">Download Plain Text (.txt)</div><div class="hint">Simple unformatted sheet</div></div></button>
+          <button class="sheet-action" id="ex-pdf"><span>🖨</span><div><div style="font-weight:700">Print / Save as PDF</div><div class="hint">Uses iPhone/Android native PDF export</div></div></button>
+        `);
+        document.getElementById('ex-sh').onclick = () => {
+          const txt = `${note.title}\n${note.scripture}\n\n${note.body}`;
+          if (navigator.share) navigator.share({ title: note.title, text: txt }).catch(()=>{});
+          else { navigator.clipboard?.writeText(txt); toast('Copied to clipboard'); }
+          closeModal();
+        };
+        document.getElementById('ex-md').onclick = () => {
+          const hl = note.highlights.map(h=>`- **[${HL_NAMES[h.color]}]** "${h.text}"`).join('\n');
+          downloadFile(base+'.md', `# ${note.title}\n> **Scripture:** ${note.scripture}\n\n${note.body}\n\n## Highlights\n${hl}\n`, 'text/markdown');
+          closeModal();
+        };
+        document.getElementById('ex-txt').onclick = () => {
+          downloadFile(base+'.txt', `${note.title}\nScripture: ${note.scripture}\n\n${note.body}\n`, 'text/plain');
+          closeModal();
+        };
+        document.getElementById('ex-pdf').onclick = () => { closeModal(); window.print(); };
+      };
+    }
+    return drawEd();
+  }
+  const ql = state.prepSearch.toLowerCase();
+  const list = state.prepNotes.filter(n =>
+    (state.prepCat === 'All' || n.category === state.prepCat) &&
+    (!ql || n.title.toLowerCase().includes(ql) || n.scripture.toLowerCase().includes(ql) || n.body.toLowerCase().includes(ql))
+  );
+  root.innerHTML = `<div class="full-overlay">
+    <div class="row" style="margin-bottom:10px">
+      <button class="circle-btn" id="pl-back">‹</button>
+      <h2 style="flex:1;font-size:24px">Prep</h2>
+      <button class="circle-btn" id="pl-new" style="background:var(--accent);color:#fff;border:none;font-size:22px">+</button>
+    </div>
+    <input id="pl-q" class="search-pill" value="${esc(state.prepSearch)}" placeholder="Search sermons, scriptures, notes..." style="margin-bottom:10px">
+    <div class="scroll-x" style="margin-bottom:12px">
+      ${['All',...PREP_CATS].map(c=>`<button class="chip ${state.prepCat===c?'active':''}" data-pcat="${c}">${c}</button>`).join('')}
+    </div>
+    <div style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px">
+      ${list.map(n=>`<div class="card" style="cursor:pointer" data-pid="${n.id}">
+        <div style="font-weight:700;font-size:15.5px">${esc(n.title||'Untitled Sermon Prep')}</div>
+        ${n.scripture?`<div class="accent" style="font-size:12.5px;font-weight:600;margin-top:2px">${esc(n.scripture)}</div>`:''}
+        <div class="muted" style="font-size:13px;margin-top:4px">${esc(n.body.slice(0,110))}</div>
+        <div class="faint" style="font-size:11.5px;margin-top:6px">${n.category} · ${wc(n.body)}w (~${mins(n.body)}m)</div>
+      </div>`).join('')}
+    </div>
+  </div>`;
+  document.getElementById('pl-back').onclick = () => { root.innerHTML = ''; };
+  document.getElementById('pl-new').onclick = () => {
+    const n = { id:'p_'+Date.now(), title:'', scripture:'', body:'', category:state.prepCat==='All'?'Sermon':state.prepCat, highlights:[], updatedAt:Date.now() };
+    state.prepNotes.unshift(n); store.set('je_prep', state.prepNotes); openPrep(n.id);
+  };
+  document.getElementById('pl-q').oninput = e => { state.prepSearch = e.target.value; openPrep(); };
+  document.querySelectorAll('[data-pcat]').forEach(el => el.onclick = () => { state.prepCat = el.dataset.pcat; openPrep(); });
+  document.querySelectorAll('[data-pid]').forEach(el => el.onclick = () => openPrep(el.dataset.pid));
+}
+
+function render() {
+  applyTheme();
+  document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('active', el.dataset.tab === state.tab));
+  const screen = document.getElementById('screen');
+  if (state.tab === 'home') {
+    const latest = MESSAGES[0];
+    screen.innerHTML = `
+      <div class="row between" style="cursor:pointer;margin-bottom:14px" id="hdr-wel">
+        <h1>Welcome</h1><span style="font-size:20px">${state.aboutOpen?'⌃':'⌄'}</span>
+      </div>
+      ${state.aboutOpen ? `<div class="card" style="margin-bottom:16px"><div class="accent" style="font-weight:700;margin-bottom:4px">Jehovah Ezer</div><p class="muted" style="font-size:13.5px">A home-based Fellowship holding in Magere Seeta. Come fellowship with us.</p></div>` : ''}
+      <h2 style="margin-bottom:10px">Latest Message</h2>
+      <div class="thumb" style="margin-bottom:10px"><div class="play-orb">▶</div></div>
+      <div class="row between" style="margin-bottom:22px">
+        <div>
+          <div style="font-size:17px;font-weight:700">${esc(latest.title)}</div>
+          <div class="muted" style="font-size:12.5px">${esc(latest.speaker)}  |  ${esc(latest.date)}  |  ${esc(latest.duration)}</div>
+        </div>
+      </div>
+      <div class="row between" style="margin-bottom:12px">
+        <div><h2>Devotions</h2><div class="muted" style="font-size:13px">Daily video & text encouragement</div></div>
+        <button class="mono-btn" id="btn-add-devo">+ Add</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        ${state.devotions.map(d=>`<div class="card">
+          <div class="accent" style="font-size:11px;font-weight:700;letter-spacing:0.04em">TEXT DEVOTION · ${esc(d.scripture.toUpperCase())}</div>
+          <div style="font-size:17px;font-weight:700;margin:6px 0 4px">${esc(d.title)}</div>
+          <p class="muted" style="font-size:13.5px;line-height:1.45">${esc(d.body)}</p>
+          <div class="faint" style="font-size:12px;margin-top:8px">${esc(d.author)} · ${esc(d.date)}</div>
+        </div>`).join('')}
+      </div>
+    `;
+    document.getElementById('hdr-wel').onclick = () => { state.aboutOpen = !state.aboutOpen; render(); };
+    document.getElementById('btn-add-devo').onclick = () => requireAdmin(openNewDevotion);
+  } else if (state.tab === 'library') {
+    const q = state.libSearch.toLowerCase();
+    const list = MESSAGES.filter(m => !q || m.title.toLowerCase().includes(q) || m.speaker.toLowerCase().includes(q));
+    screen.innerHTML = `
+      <h1 style="margin-bottom:12px">Library</h1>
+      <input id="lib-q" class="search-pill" value="${esc(state.libSearch)}" placeholder="Search messages, speakers..." style="margin-bottom:14px">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        ${list.map(m=>`<div class="card">
+          <div class="row between"><div style="font-weight:700;font-size:15.5px">${esc(m.title)}</div><span class="faint" style="font-size:12px">${esc(m.duration)}</span></div>
+          <div class="accent" style="font-size:12.5px;font-weight:600;margin:3px 0">${esc(m.speaker)} · ${esc(m.date)}</div>
+          <div class="muted" style="font-size:13px">${esc(m.desc)}</div>
+        </div>`).join('')}
+      </div>
+    `;
+    document.getElementById('lib-q').oninput = e => { state.libSearch = e.target.value; render(); };
+  } else if (state.tab === 'bible') {
+    const refLabel = (state.settings.lang === 'LUG' ? state.book.lg : state.book.en) + ' ' + state.chapter;
+    screen.innerHTML = `
+      <div class="row" style="margin-bottom:16px">
+        <button class="pill" id="b-ref" style="max-width:52%"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(refLabel)}</span> ⌄</button>
+        <div style="flex:1"></div>
+        <button class="pill" id="b-lang" style="font-size:13px;padding:0 12px">${esc(state.settings.lang)}</button>
+        <button class="circle-btn" id="b-src">🔍</button>
+      </div>
+      <div class="accent" style="font-size:12px;font-weight:700;letter-spacing:0.06em">${esc(state.book.cat)}</div>
+      <h1 style="font-size:34px;margin:2px 0">${esc(state.book.en)}</h1>
+      <div class="muted" style="font-size:14px;margin-bottom:18px">${esc(state.book.lg)} · Chapter ${state.chapter}</div>
+      ${state.bibleLoading ? `<p class="muted">Loading ${esc(state.book.en)} ${state.chapter}...</p>`
+        : state.bibleError ? `<p class="muted">${esc(state.bibleError)}</p>`
+        : state.verses.map(v=>`<div class="verse"><span class="verse-num">${v.n}</span><span>${esc(v.t)}</span></div>`).join('')}
+    `;
+    document.getElementById('b-ref').onclick = () => openBookPicker(state.book);
+    document.getElementById('b-src').onclick = () => openBookPicker(null);
+    document.getElementById('b-lang').onclick = () => {
+      const modes = ['ENG','LUG','ENG | LUG'];
+      state.settings.lang = modes[(modes.indexOf(state.settings.lang)+1)%modes.length];
+      render();
+    };
+  } else if (state.tab === 'settings') {
+    screen.innerHTML = `
+      <div class="row" style="margin-bottom:18px"><button class="circle-btn" id="st-back">‹</button><h1>Appearance</h1></div>
+      <div class="card" style="margin-bottom:12px">
+        <div style="font-weight:700;margin-bottom:4px">Theme</div>
+        <div class="muted" style="font-size:13px;margin-bottom:10px">Dark, AMOLED black, or Warm Paper: ${state.settings.theme}.</div>
+        <div class="row">${['Dark','AMOLED','Warm Paper'].map(t=>`<button class="chip ${state.settings.theme===t?'active':''}" style="flex:1" data-thm="${t}">${t}</button>`).join('')}</div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <div style="font-weight:700;margin-bottom:4px">Accent shade</div>
+        <div class="muted" style="font-size:13px;margin-bottom:10px">Applies to active icons, buttons, and highlights.</div>
+        <div class="scroll-x">${ACCENTS.map(hex=>`<span class="swatch ${state.settings.accent===hex?'on':''}" data-acc="${hex}" style="background:${hex}">${state.settings.accent===hex?'<span style="color:#fff;font-size:13px">✓</span>':''}</span>`).join('')}</div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <div style="font-weight:700;margin-bottom:4px">Ambient background</div>
+        <div class="muted" style="font-size:13px;margin-bottom:10px">Soft gradient wash behind pages & sheets. None keeps sheets monochrome.</div>
+        <div class="scroll-x">${Object.keys(GRADIENTS).map(k=>`<span class="swatch ${state.settings.gradient===k?'on':''}" data-grd="${k}" style="background:${GRADIENTS[k]||'var(--surface2)'}">${state.settings.gradient===k?'<span style="color:#fff;font-size:13px">✓</span>':''}</span>`).join('')}</div>
+      </div>
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:4px">Jehovah Ezer Web App (iOS & Android)</div>
+        <div class="muted" style="font-size:13px">On iPhone: tap Safari Share → Add to Home Screen for the full-screen app icon.</div>
+      </div>
+    `;
+    document.getElementById('st-back').onclick = () => { state.tab='home'; render(); };
+    document.querySelectorAll('[data-thm]').forEach(el => el.onclick = () => { state.settings.theme = el.dataset.thm; render(); });
+    document.querySelectorAll('[data-acc]').forEach(el => el.onclick = () => { state.settings.accent = el.dataset.acc; render(); });
+    document.querySelectorAll('[data-grd]').forEach(el => el.onclick = () => { state.settings.gradient = el.dataset.grd; render(); });
+  }
+}
+
+document.querySelectorAll('.nav-wrap [data-tab]').forEach(el => el.onclick = () => { state.tab = el.dataset.tab; render(); });
+document.querySelector('[data-action="plus"]').onclick = () => requireAdmin(openPlusSheet);
+
+render();
+loadChapter(state.book, state.chapter);
+</script>
+</body>
+</html>
