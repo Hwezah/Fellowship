@@ -1,0 +1,64 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches:
+      - Swift
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout Swift branch
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned iOS Release app
+        run: |
+          xcodebuild \
+            -project JehovahEzer.xcodeproj \
+            -scheme JehovahEzer \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p dist Payload
+          cp -r build/Build/Products/Release-iphoneos/JehovahEzer.app Payload/
+          zip -r dist/JehovahEzer-unsigned.ipa Payload
+          rm -rf Payload
+          ls -lh dist/JehovahEzer-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: dist/JehovahEzer-unsigned.ipa
+          retention-days: 14
+
+      - name: Publish ios-latest pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-latest
+          name: "Jehovah Ezer iOS Latest (Build #${{ github.run_number }})"
+          body: |
+            Automated unsigned iOS arm64 `.ipa` build #${{ github.run_number }} from `${{ github.sha }}`.
+            Install via AltStore, Sideloadly, or TrollStore.
+          prerelease: true
+          make_latest: "false"
+          files: dist/JehovahEzer-unsigned.ipa

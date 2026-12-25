@@ -1,0 +1,31 @@
+name: JehovahEzer
+options:
+  bundleIdPrefix: com.fellowship
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "15.4"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    PRODUCT_NAME: JehovahEzer
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTS_MACCATALYST: false
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGN_IDENTITY: ""
+targets:
+  JehovahEzer:
+    type: application
+    platform: iOS
+    sources:
+      - path: JehovahEzer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fellowship.app.ios
+        INFOPLIST_FILE: JehovahEzer/Info.plist
+        GENERATE_INFOPLIST_FILE: false
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_PREVIEWS: true
+        SWIFT_EMIT_LOC_STRINGS: false
