@@ -6,6 +6,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -290,18 +293,57 @@ fun BibleScreen(
                             style = Type.overline.copy(color = Ink.accent, fontSize = 11.sp)
                         )
                         Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = if (langMode == BibleLangMode.LUGANDA) activeBook.luganda else activeBook.english,
-                            style = Type.hero
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (langMode == BibleLangMode.LUGANDA) activeBook.luganda else activeBook.english,
+                                style = Type.hero,
+                                modifier = Modifier.weight(1f)
+                            )
+                            val dotGap by animateDpAsState(
+                                targetValue = if (showVersionSheet) 8.dp else 4.dp,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                ),
+                                label = "bibleDotsGap"
+                            )
+                            Tap(
+                                onClick = { showVersionSheet = true },
+                                shape = CircleShape,
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(dotGap, Alignment.CenterVertically)
+                                ) {
+                                    repeat(3) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(4.5.dp)
+                                                .clip(CircleShape)
+                                                .background(if (showVersionSheet) Ink.accent else Ink.text)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         if (langMode == BibleLangMode.BOTH) {
                             Text(
-                                text = "${activeBook.luganda} · Chapter $activeChapter",
+                                text = "${activeBook.luganda} · Chapter $activeChapter · ${englishTranslation.shortLabel}",
                                 style = Type.meta.copy(color = Ink.muted)
                             )
                         } else {
                             Text(
-                                text = if (langMode == BibleLangMode.LUGANDA) "Essuula $activeChapter ku ${activeBook.chapters}" else "Chapter $activeChapter of ${activeBook.chapters}",
+                                text = if (langMode == BibleLangMode.LUGANDA) {
+                                    "Essuula $activeChapter ku ${activeBook.chapters}"
+                                } else {
+                                    "Chapter $activeChapter of ${activeBook.chapters} · ${englishTranslation.shortLabel}"
+                                },
                                 style = Type.meta.copy(color = Ink.muted)
                             )
                         }
