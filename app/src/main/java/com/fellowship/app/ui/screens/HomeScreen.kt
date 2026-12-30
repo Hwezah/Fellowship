@@ -16,6 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,7 +41,10 @@ import com.composables.icons.lucide.R as L
 import com.fellowship.app.R
 import com.fellowship.app.model.AdminLock
 import com.fellowship.app.model.DevotionItem
+import com.fellowship.app.model.AiAssistant
+import com.fellowship.app.model.AudienceGroups
 import com.fellowship.app.model.DevotionStore
+import kotlinx.coroutines.launch
 import com.fellowship.app.model.DevotionType
 import com.fellowship.app.model.MessageItem
 import com.fellowship.app.ui.components.BarChoices
@@ -55,7 +59,7 @@ import com.fellowship.app.ui.theme.*
 
 @Composable
 fun HomeScreen(
-    latestMessage: MessageItem,
+    latestMessage: MessageItem?,
     showFeatured: Boolean,
     isSettingsOpen: Boolean,
     onOpenSettings: () -> Unit,
@@ -176,66 +180,89 @@ fun HomeScreen(
             Text(text = "Latest Message", style = Type.display)
             Spacer(Modifier.height(10.dp))
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(10.dp))
-            ) {
-                if (playingLatestInline && fullscreenItem == null) {
-                    InlineMessagePlayer(
-                        item = latestMessage,
-                        modifier = Modifier.fillMaxSize(),
-                        onExpand = { fullscreenItem = latestMessage }
-                    )
-                } else {
-                    VideoThumbnailCard(
-                        thumbnailRes = latestMessage.thumbnailRes,
-                        playButtonSize = 60.dp,
-                        cornerRadius = 10.dp,
-                        onClick = {
-                            playingDevotionId = null
-                            playingLatestInline = true
-                        }
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpenMessage(latestMessage) },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = latestMessage.title,
-                        style = Type.title.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = "${latestMessage.speaker}  |  ${latestMessage.date}  |  ${latestMessage.duration}",
-                        style = Type.meta.copy(color = Ink.muted, fontSize = 12.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                Tap(
-                    onClick = { onDownloadLatest(latestMessage) },
-                    shape = CircleShape,
-                    modifier = Modifier.size(38.dp)
+            if (latestMessage == null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Ink.surface)
+                        .padding(horizontal = 20.dp, vertical = 26.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Lc(
-                            icon = if (isLatestDownloaded) L.drawable.lucide_ic_check else R.drawable.ic_download,
-                            tint = if (isLatestDownloaded) Ink.download else Ink.text,
-                            size = 26.dp
+                    Lc(icon = L.drawable.lucide_ic_upload, tint = Ink.faint, size = 30.dp)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "No messages yet",
+                        style = Type.title.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Tap + below to upload a sermon or connect Cloud Storage in Settings.",
+                        style = Type.meta.copy(color = Ink.muted, fontSize = 12.sp)
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(10.dp))
+                ) {
+                    if (playingLatestInline && fullscreenItem == null) {
+                        InlineMessagePlayer(
+                            item = latestMessage,
+                            modifier = Modifier.fillMaxSize(),
+                            onExpand = { fullscreenItem = latestMessage }
                         )
+                    } else {
+                        VideoThumbnailCard(
+                            thumbnailRes = latestMessage.thumbnailRes,
+                            playButtonSize = 60.dp,
+                            cornerRadius = 10.dp,
+                            onClick = {
+                                playingDevotionId = null
+                                playingLatestInline = true
+                            }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenMessage(latestMessage) },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = latestMessage.title,
+                            style = Type.title.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "${latestMessage.speaker}  |  ${latestMessage.date}  |  ${latestMessage.duration}",
+                            style = Type.meta.copy(color = Ink.muted, fontSize = 12.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Tap(
+                        onClick = { onDownloadLatest(latestMessage) },
+                        shape = CircleShape,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Lc(
+                                icon = if (isLatestDownloaded) L.drawable.lucide_ic_check else R.drawable.ic_download,
+                                tint = if (isLatestDownloaded) Ink.download else Ink.text,
+                                size = 26.dp
+                            )
+                        }
                     }
                 }
             }
@@ -278,6 +305,13 @@ fun HomeScreen(
 
             Spacer(Modifier.height(14.dp))
 
+            if (devotions.isEmpty()) {
+                Text(
+                    text = "No devotions posted yet. Admins can tap + Add to share one.",
+                    style = Type.meta.copy(color = Ink.faint),
+                    modifier = Modifier.padding(bottom = 20.dp)
+                )
+            }
             devotions.forEach { dev ->
                 if (dev.type == DevotionType.VIDEO) {
                     val asMsg = MessageItem(
@@ -472,6 +506,13 @@ fun HomeScreen(
         var body by remember { mutableStateOf("") }
         var videoUrl by remember { mutableStateOf("") }
         var author by remember { mutableStateOf("Pastor Penny") }
+        var audience by remember { mutableStateOf("All") }
+        var isSeries by remember { mutableStateOf(false) }
+        var seriesName by remember { mutableStateOf("") }
+        var showAiBox by remember { mutableStateOf(false) }
+        var aiSourceText by remember { mutableStateOf("") }
+        var aiBusy by remember { mutableStateOf(false) }
+        val aiScope = rememberCoroutineScope()
 
         BottomSheet(
             title = "New Devotion",
@@ -483,6 +524,150 @@ fun HomeScreen(
                     selectedIndex = typeIndex,
                     onPick = { typeIndex = it }
                 )
+
+                // Audience group & One-time / Series selector
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AudienceGroups.all.forEach { group ->
+                        val active = audience == group
+                        Tap(onClick = { audience = group }, shape = RoundedCornerShape(50)) {
+                            Box(
+                                modifier = Modifier
+                                    .background(if (active) Ink.monoSelectedBg else Ink.text.copy(alpha = 0.08f))
+                                    .padding(horizontal = 11.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    group,
+                                    style = Type.meta.copy(
+                                        color = if (active) Ink.monoSelectedFg else Ink.text,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 12.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(false to "One-time", true to "Series").forEach { (flag, label) ->
+                        val active = isSeries == flag
+                        Tap(onClick = { isSeries = flag }, shape = RoundedCornerShape(50)) {
+                            Box(
+                                modifier = Modifier
+                                    .background(if (active) Ink.accent else Ink.text.copy(alpha = 0.08f))
+                                    .padding(horizontal = 11.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    label,
+                                    style = Type.meta.copy(
+                                        color = if (active) Ink.onAccent else Ink.text,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 12.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    Tap(onClick = { showAiBox = !showAiBox }, shape = RoundedCornerShape(50)) {
+                        Box(
+                            modifier = Modifier
+                                .background(if (showAiBox) Ink.accent.copy(alpha = 0.22f) else Ink.text.copy(alpha = 0.08f))
+                                .padding(horizontal = 11.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                "AI Transcribe",
+                                style = Type.meta.copy(
+                                    color = if (showAiBox) Ink.accent else Ink.text,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp
+                                )
+                            )
+                        }
+                    }
+                }
+                if (isSeries) {
+                    Field(
+                        value = seriesName,
+                        onValue = { seriesName = it },
+                        placeholder = "Series name (e.g. Morning Grace)"
+                    )
+                }
+                if (showAiBox) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Ink.text.copy(alpha = 0.05f))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            if (AiAssistant.isConfigured(context))
+                                "Paste a long message or transcript to truncate with ${AiAssistant.getProvider(context).label}"
+                            else
+                                "Set your AI key in Settings → AI & Transcription to enable auto-truncation.",
+                            style = Type.meta.copy(color = Ink.muted, fontSize = 12.sp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 68.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Ink.text.copy(alpha = 0.04f))
+                                .padding(10.dp)
+                        ) {
+                            if (aiSourceText.isEmpty()) {
+                                Text("Paste long message / sermon transcript...", style = Type.body.copy(color = Ink.faint, fontSize = 13.sp))
+                            }
+                            BasicTextField(
+                                value = aiSourceText,
+                                onValueChange = { aiSourceText = it },
+                                textStyle = Type.body.copy(color = Ink.text, fontSize = 13.sp, lineHeight = 19.sp),
+                                cursorBrush = SolidColor(Ink.text),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        Tap(
+                            onClick = {
+                                if (!aiBusy) {
+                                    aiBusy = true
+                                    aiScope.launch {
+                                        val res = AiAssistant.truncateToDevotion(context, aiSourceText, title)
+                                        aiBusy = false
+                                        res.onSuccess { draft ->
+                                            if (draft.title.isNotBlank()) title = draft.title
+                                            if (draft.scriptureRef.isNotBlank()) scriptureRef = draft.scriptureRef
+                                            if (draft.body.isNotBlank()) body = draft.body
+                                            showAiBox = false
+                                            Toast.makeText(context, "Devotion generated — review & publish", Toast.LENGTH_SHORT).show()
+                                        }.onFailure { err ->
+                                            Toast.makeText(context, err.message ?: "AI error", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(40.dp)
+                                    .background(Ink.accent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    if (aiBusy) "Summarizing with AI..." else "Truncate to Devotion (AI)",
+                                    style = Type.label.copy(color = Ink.onAccent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Field(
                     value = title,
@@ -553,7 +738,10 @@ fun HomeScreen(
                                 scriptureRef = scriptureRef,
                                 body = body,
                                 author = author,
-                                videoUrl = if (chosenType == DevotionType.VIDEO) videoUrl else null
+                                videoUrl = if (chosenType == DevotionType.VIDEO) videoUrl else null,
+                                audience = audience,
+                                isSeries = isSeries,
+                                seriesName = seriesName
                             )
                             Toast.makeText(context, "Devotion published", Toast.LENGTH_SHORT).show()
                             showAddDevotion = false

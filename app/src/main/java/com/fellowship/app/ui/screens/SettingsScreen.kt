@@ -30,6 +30,9 @@ import com.fellowship.app.R
 import com.fellowship.app.downloads.DownloadHelper
 import com.fellowship.app.model.BibleApi
 import com.fellowship.app.model.AdminLock
+import com.fellowship.app.model.AiAssistant
+import com.fellowship.app.model.AiProvider
+import com.fellowship.app.model.CloudStorage
 import com.fellowship.app.model.YouTubeChannelSync
 import com.fellowship.app.update.AutoUpdater
 import kotlinx.coroutines.launch
@@ -48,12 +51,13 @@ private enum class SettingsPanel(val title: String) {
     ROOT("Settings"),
     ACCOUNT("Account"),
     YOUTUBE("YouTube Channel"),
+    CLOUD("Cloud Storage"),
     ADMIN_LOCK("Admin Lock"),
     APPEARANCE("Appearance"),
     HOME("Home screen"),
     PLAYBACK("Playback"),
     DOWNLOADS("Downloads"),
-    BIBLE("Bible"), UPDATES("Updates"), CRASH("Last crash report")
+    BIBLE("Bible"), AI("AI & Transcription"), UPDATES("Updates"), CRASH("Last crash report")
 }
 
 private data class SettingsEntryItem(
@@ -68,6 +72,7 @@ fun SettingsScreen(
     settings: AppSettings,
     youtubeAccount: String?,
     onYouTubeSynced: (List<com.fellowship.app.model.MessageItem>) -> Unit = {},
+    onCloudSynced: (List<com.fellowship.app.model.MessageItem>) -> Unit = {},
     onUpdateSettings: (AppSettings) -> Unit,
     onClose: () -> Unit
 ) {
@@ -137,6 +142,17 @@ fun SettingsScreen(
                     SettingsPanel.YOUTUBE
                 ),
                 SettingsEntryItem(
+                    L.drawable.lucide_ic_upload,
+                    "Cloud Storage",
+                    if (CloudStorage.isConfigured(context)) {
+                        val u = CloudStorage.loadCachedUsage(context)
+                        "Cloudflare R2 · ${u.usedLabel} / ${u.maxLabel}"
+                    } else {
+                        "Connect Cloudflare R2 (10 GB free, 9.5 GB cap)"
+                    },
+                    SettingsPanel.CLOUD
+                ),
+                SettingsEntryItem(
                     L.drawable.lucide_ic_lock,
                     "Admin Lock",
                     if (AdminLock.isEnabled()) "Locked · Protects uploads & deletes" else "Off · Protect uploads & deletes",
@@ -150,7 +166,13 @@ fun SettingsScreen(
             val group3 = listOf(
                 SettingsEntryItem(L.drawable.lucide_ic_play, "Playback", if (settings.dataSaver) "Data Saver ON (${settings.dataSaverResolution}) · Resolution" else "Streaming resolution & Data Saver", SettingsPanel.PLAYBACK),
                 SettingsEntryItem(R.drawable.ic_download, "Downloads", "Quality, Wi-Fi rule and saved notes", SettingsPanel.DOWNLOADS),
-                SettingsEntryItem(R.drawable.ic_bible_flat, "Bible", "Default language (English & Luganda)", SettingsPanel.BIBLE)
+                SettingsEntryItem(R.drawable.ic_bible_flat, "Bible", "Default language (English & Luganda)", SettingsPanel.BIBLE),
+                SettingsEntryItem(
+                    L.drawable.lucide_ic_pencil,
+                    "AI & Transcription",
+                    if (AiAssistant.isConfigured(context)) "${AiAssistant.getProvider(context).label} · Ready to summarize devotions" else "Bring your own key (Gemini, Claude, ChatGPT)",
+                    SettingsPanel.AI
+                )
             )
 
             val q = search.trim().lowercase()
@@ -308,6 +330,138 @@ fun SettingsScreen(
                                         Text("Disconnect", style = Type.meta.copy(color = Ink.danger, fontWeight = FontWeight.SemiBold))
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+                SettingsPanel.CLOUD -> {
+                    var workerUrl by remember { mutableStateOf(CloudStorage.getWorkerUrl(context)) }
+                    var token by remember { mutableStateOf(CloudStorage.getUploadToken(context)) }
+                    var usage by remember { mutableStateOf(CloudStorage.loadCachedUsage(context)) }
+                    var checking by remember { mutableStateOf(false) }
+                    var cloudStatus by remember {
+                        mutableStateOf(
+                            if (CloudStorage.isConfigured(context)) {
+                                if (usage.atCap) "Safety cap reached — delete old files to stay free."
+                                else if (usage.nearCap) "Warning: storage is over 80% of the 9.5 GB cap."
+                                else "Connected · Uploads stop automatically at 9.5 GB."
+                            } else {
+                                "Paste your Cloudflare Worker URL and Admin Upload Token."
+                            }
+                        )
+                    }
+
+                    val pct = (usage.percentUsed / 100.0).coerceIn(0.0, 1.0).toFloat()
+                    val barColor = when {
+                        usage.atCap -> Color(0xFFE53935)
+                        usage.nearCap -> Color(0xFFF59E0B)
+                        else -> Ink.accent
+                    }
+
+                    Section(
+                        title = "Free-Tier Usage (9.5 GB Safety Cap)",
+                        hint = "Cloudflare R2 gives 10 GB free with $0 egress. Uploads block automatically at 9.5 GB to help avoid card charges."
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    "${usage.usedLabel} / ${usage.maxLabel}",
+                                    style = Type.label.copy(color = Ink.text)
+                                )
+                                Text(
+                                    "${usage.fileCount} files · ${usage.percentUsed}%",
+                                    style = Type.meta.copy(color = barColor)
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Ink.text.copy(alpha = 0.12f))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(pct)
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(barColor)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    Section(
+                        title = "Cloudflare Worker Connection",
+                        hint = cloudStatus
+                    ) {
+                        Field(
+                            value = workerUrl,
+                            onValue = { workerUrl = it.trim() },
+                            placeholder = "https://jehovah-ezer-cloud.your-sub.workers.dev",
+                            leading = L.drawable.lucide_ic_link
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Field(
+                            value = token,
+                            onValue = { token = it.trim() },
+                            placeholder = "Admin Upload Token (optional for viewers)",
+                            leading = L.drawable.lucide_ic_lock,
+                            keyboardType = KeyboardType.Password
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Ink.monoSelectedBg)
+                                    .clickable {
+                                        if (checking) return@clickable
+                                        CloudStorage.saveConfig(context, workerUrl, token)
+                                        if (!CloudStorage.isConfigured(context)) {
+                                            cloudStatus = "Enter a valid https:// Worker URL."
+                                            return@clickable
+                                        }
+                                        checking = true
+                                        cloudStatus = "Checking Cloudflare R2 & syncing…"
+                                        scope.launch {
+                                            val h = CloudStorage.fetchHealth(context)
+                                            h.onSuccess { u ->
+                                                usage = u
+                                                CloudStorage.syncMessages(context).onSuccess { list ->
+                                                    onCloudSynced(list)
+                                                    cloudStatus = "Connected · ${u.usedLabel} / ${u.maxLabel} · ${list.size} items synced."
+                                                    Toast.makeText(context, "Cloudflare synced", Toast.LENGTH_SHORT).show()
+                                                }.onFailure { err ->
+                                                    cloudStatus = err.message ?: "Health OK, but message sync failed."
+                                                }
+                                            }.onFailure { err ->
+                                                cloudStatus = err.message ?: "Could not reach Worker."
+                                            }
+                                            checking = false
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    if (checking) "Checking…" else "Save & Sync",
+                                    style = Type.label.copy(color = Ink.monoSelectedFg)
+                                )
                             }
                         }
                     }
@@ -626,6 +780,190 @@ fun SettingsScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("Check & update", style = Type.meta.copy(color = Ink.monoSelectedFg, fontWeight = FontWeight.SemiBold))
+                            }
+                        }
+                    }
+                }
+                SettingsPanel.AI -> {
+                    var provider by remember { mutableStateOf(AiAssistant.getProvider(context)) }
+                    var keyInput by remember { mutableStateOf(AiAssistant.getApiKey(context, provider)) }
+                    var modelInput by remember { mutableStateOf(AiAssistant.getModelOverride(context, provider)) }
+                    var statusText by remember { mutableStateOf("") }
+                    var testing by remember { mutableStateOf(false) }
+
+                    val providers = AiProvider.values().toList()
+                    val selectedIdx = providers.indexOf(provider).coerceAtLeast(0)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(
+                            text = "Truncate long sermons or transcripts into short, church-ready devotions right inside Add devotion. Bring your own key: requests go straight from this phone to your chosen AI service and are billed to your account there.",
+                            style = Type.body.copy(color = Ink.muted, lineHeight = 20.sp)
+                        )
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Service", style = Type.title.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold))
+                            BarChoices(
+                                options = providers.map { it.label },
+                                selectedIndex = selectedIdx,
+                                onPick = { idx ->
+                                    val picked = providers[idx]
+                                    provider = picked
+                                    AiAssistant.setProvider(context, picked)
+                                    keyInput = AiAssistant.getApiKey(context, picked)
+                                    modelInput = AiAssistant.getModelOverride(context, picked)
+                                    statusText = ""
+                                }
+                            )
+                        }
+
+                        if (provider != AiProvider.OFF) {
+                            val hasSavedKey = AiAssistant.getApiKey(context, provider).isNotBlank()
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    "${provider.label} key",
+                                    style = Type.title.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    if (hasSavedKey) "Saved on this phone. Enter another key to replace it."
+                                    else "Paste your ${provider.label} API key to enable AI devotion summaries.",
+                                    style = Type.meta.copy(color = Ink.muted, fontSize = 13.sp)
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(Modifier.weight(1f)) {
+                                        Field(
+                                            value = keyInput,
+                                            onValue = { keyInput = it },
+                                            placeholder = provider.keyHint,
+                                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+                                        )
+                                    }
+                                    Tap(
+                                        onClick = {
+                                            AiAssistant.saveApiKey(context, provider, keyInput)
+                                            statusText = "Saved ${provider.label} key"
+                                            Toast.makeText(context, statusText, Toast.LENGTH_SHORT).show()
+                                        },
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .background(Ink.surface)
+                                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Lc(L.drawable.lucide_ic_lock, tint = Ink.text, size = 18.dp)
+                                            Text("Save", style = Type.label.copy(fontWeight = FontWeight.SemiBold))
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Tap(
+                                        onClick = {
+                                            if (!testing) {
+                                                AiAssistant.saveApiKey(context, provider, keyInput)
+                                                testing = true
+                                                statusText = "Testing key…"
+                                                scope.launch {
+                                                    val res = AiAssistant.testKey(context)
+                                                    testing = false
+                                                    statusText = res.getOrElse { it.message ?: "Test failed" }
+                                                    Toast.makeText(context, statusText, Toast.LENGTH_LONG).show()
+                                                }
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Ink.surface)
+                                                .padding(vertical = 12.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Lc(L.drawable.lucide_ic_check, tint = Ink.text, size = 18.dp)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(if (testing) "Testing…" else "Test Key", style = Type.label.copy(fontWeight = FontWeight.SemiBold))
+                                        }
+                                    }
+                                    Tap(
+                                        onClick = {
+                                            AiAssistant.removeApiKey(context, provider)
+                                            keyInput = ""
+                                            statusText = "Removed ${provider.label} key"
+                                            Toast.makeText(context, statusText, Toast.LENGTH_SHORT).show()
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Ink.surface)
+                                                .padding(vertical = 12.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Lc(L.drawable.lucide_ic_trash_2, tint = Ink.text, size = 18.dp)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Remove Key", style = Type.label.copy(fontWeight = FontWeight.SemiBold))
+                                        }
+                                    }
+                                }
+
+                                if (statusText.isNotBlank()) {
+                                    Text(
+                                        statusText,
+                                        style = Type.meta.copy(
+                                            color = if (statusText.startsWith("Key works") || statusText.startsWith("Saved")) Ink.download else Ink.muted
+                                        )
+                                    )
+                                }
+
+                                Spacer(Modifier.height(6.dp))
+                                Text("Model", style = Type.title.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold))
+                                Text(
+                                    "Leave empty to use ${provider.defaultModel}. Type a model name to use that one instead.",
+                                    style = Type.meta.copy(color = Ink.muted, fontSize = 13.sp, lineHeight = 19.sp)
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(Modifier.weight(1f)) {
+                                        Field(
+                                            value = modelInput,
+                                            onValue = { modelInput = it },
+                                            placeholder = provider.defaultModel
+                                        )
+                                    }
+                                    Tap(
+                                        onClick = {
+                                            AiAssistant.saveModelOverride(context, provider, modelInput)
+                                            Toast.makeText(context, "Model saved", Toast.LENGTH_SHORT).show()
+                                        },
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .background(Ink.surface)
+                                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                        ) {
+                                            Text("Save", style = Type.label.copy(fontWeight = FontWeight.SemiBold))
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

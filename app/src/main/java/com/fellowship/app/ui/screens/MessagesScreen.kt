@@ -31,7 +31,7 @@ import com.fellowship.app.ui.theme.*
 @Composable
 fun MessagesScreen(
     messages: List<MessageItem>,
-    activeMessage: MessageItem,
+    activeMessage: MessageItem?,
     downloadedIds: Set<String>,
     joinedCards: Boolean,
     largeCards: Boolean = true,
@@ -52,6 +52,30 @@ fun MessagesScreen(
 
     DisposableEffect(Unit) {
         onDispose { InlineMessageSlot.stopAll() }
+    }
+
+    if (activeMessage == null || messages.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Lc(icon = L.drawable.lucide_ic_upload, tint = Ink.faint, size = 36.dp)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "No messages uploaded yet",
+                    style = Type.title.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Upload real sermons, photos, audio, or notes with the + button, or sync from Cloudflare R2 in Settings.",
+                    style = Type.meta.copy(color = Ink.muted)
+                )
+            }
+        }
+        return
     }
 
     Box(Modifier.fillMaxSize()) {

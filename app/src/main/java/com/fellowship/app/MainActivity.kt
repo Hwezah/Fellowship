@@ -62,12 +62,13 @@ import com.fellowship.app.downloads.MediaFormat
 import com.fellowship.app.model.AdminLock
 import com.fellowship.app.model.AdminLockSheet
 import com.fellowship.app.model.MessageItem
+import com.fellowship.app.model.CloudStorage
+import com.fellowship.app.model.CloudUploadResult
 import com.fellowship.app.model.LocalUploadsStore
 import com.fellowship.app.model.YouTubeChannelSync
 import com.fellowship.app.ui.components.BottomSheet
 import com.fellowship.app.ui.components.OpenSheets
 import com.fellowship.app.ui.components.SheetAction
-import com.fellowship.app.model.DemoContent
 import com.fellowship.app.ui.components.FellowshipBottomNav
 import com.fellowship.app.ui.components.NavTab
 import com.fellowship.app.ui.components.UpdateBanner
@@ -204,19 +205,58 @@ private fun FellowshipApp(
     onUpdateSettings: (AppSettings) -> Unit
 ) {
     val context = LocalContext.current
+    val appScope = rememberCoroutineScope()
     var localUploads by remember { mutableStateOf(LocalUploadsStore.load(context)) }
+    var cloudMessages by remember { mutableStateOf(CloudStorage.loadCachedMessages(context)) }
     var youtubeMessages by remember { mutableStateOf(YouTubeChannelSync.loadCachedMessages(context)) }
-    val messages = remember(localUploads, youtubeMessages) {
-        localUploads + youtubeMessages + DemoContent.messages
+    val messages = remember(cloudMessages, localUploads, youtubeMessages) {
+        (cloudMessages + localUploads + youtubeMessages).distinctBy { it.id }
     }
     var lastRecordingFile by remember { mutableStateOf<File?>(null) }
+    var pendingAudience by remember { mutableStateOf("All") }
+    var pendingIsSeries by remember { mutableStateOf(false) }
+    var pendingSeriesName by remember { mutableStateOf("") }
+
+    fun pushToCloud(item: MessageItem, kind: String) {
+        if (!CloudStorage.canUpload(context)) return
+        val filePath = item.videoUrl?.let { android.net.Uri.parse(it).path } ?: return
+        val file = File(filePath)
+        if (!file.exists()) return
+        Toast.makeText(context, "Uploading to Cloudflare R2…", Toast.LENGTH_SHORT).show()
+        appScope.launch {
+            when (val res = CloudStorage.uploadFile(context, file, item, kind)) {
+                is CloudUploadResult.Success -> {
+                    cloudMessages = listOf(res.item) + cloudMessages.filterNot { it.id == res.item.id }
+                    val msg = if (res.usage.nearCap) {
+                        "Uploaded! Warning: ${res.usage.usedLabel} / ${res.usage.maxLabel} used"
+                    } else {
+                        "Uploaded to cloud (${res.usage.usedLabel} / ${res.usage.maxLabel})"
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                }
+                is CloudUploadResult.Failure -> {
+                    val toastLen = if (res.isCapReached) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
+                    Toast.makeText(context, res.message, toastLen).show()
+                }
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         val synced = YouTubeChannelSync.syncIfConnected(context)
         if (synced.isNotEmpty()) youtubeMessages = synced
+        if (CloudStorage.isConfigured(context)) {
+            CloudStorage.syncMessages(context).onSuccess { pulled ->
+                cloudMessages = pulled
+            }
+        }
     }
     var selectedTab by remember { mutableStateOf(NavTab.HOME) }
     var isSettingsOpen by remember { mutableStateOf(false) }
-    var activeMessage by remember { mutableStateOf(messages.first()) }
+    var activeMessage by remember { mutableStateOf<MessageItem?>(messages.firstOrNull()) }
+    LaunchedEffect(messages) {
+        if (activeMessage == null && messages.isNotEmpty()) activeMessage = messages.first()
+    }
     var showUploadSheet by remember { mutableStateOf(false) }
     var isPrepOpen by remember { mutableStateOf(false) }
     var addDevotionTrigger by remember { mutableIntStateOf(0) }
@@ -307,7 +347,8 @@ private fun FellowshipApp(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            localUploads = LocalUploadsStore.addFromUri(context, uri, "Video", "mp4")
+            localUploads = LocalUploadsStore.addFromUri(context, uri, "Video", "mp4", pendingAudience, pendingIsSeries, pendingSeriesName)
+            localUploads.firstOrNull()?.let { pushToCloud(it, "Video") }
             selectedTab = NavTab.LIBRARY
             Toast.makeText(context, "Added to Library → All messages", Toast.LENGTH_SHORT).show()
         }
@@ -317,7 +358,8 @@ private fun FellowshipApp(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
-            localUploads = LocalUploadsStore.addFromUri(context, uri, "Photo", "jpg")
+            localUploads = LocalUploadsStore.addFromUri(context, uri, "Photo", "jpg", pendingAudience, pendingIsSeries, pendingSeriesName)
+            localUploads.firstOrNull()?.let { pushToCloud(it, "Photo") }
             selectedTab = NavTab.LIBRARY
             Toast.makeText(context, "Photo added to Library", Toast.LENGTH_SHORT).show()
         }
@@ -327,7 +369,8 @@ private fun FellowshipApp(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            localUploads = LocalUploadsStore.addFromUri(context, uri, "Document", "pdf")
+            localUploads = LocalUploadsStore.addFromUri(context, uri, "Document", "pdf", pendingAudience, pendingIsSeries, pendingSeriesName)
+            localUploads.firstOrNull()?.let { pushToCloud(it, "Document") }
             selectedTab = NavTab.LIBRARY
             Toast.makeText(context, "Document added to Library", Toast.LENGTH_SHORT).show()
         }
@@ -338,7 +381,8 @@ private fun FellowshipApp(
     ) { success ->
         if (success) {
             lastRecordingFile?.let { file ->
-                localUploads = LocalUploadsStore.addRecordedFile(context, file)
+                localUploads = LocalUploadsStore.addRecordedFile(context, file, pendingAudience, pendingIsSeries, pendingSeriesName)
+                localUploads.firstOrNull()?.let { pushToCloud(it, "Video") }
                 selectedTab = NavTab.LIBRARY
             }
             Toast.makeText(context, "Recording added to Library", Toast.LENGTH_SHORT).show()
@@ -418,17 +462,18 @@ private fun FellowshipApp(
                         settings = settings,
                         youtubeAccount = youtubeAccount,
                         onYouTubeSynced = { pulled -> youtubeMessages = pulled },
+                        onCloudSynced = { pulled -> cloudMessages = pulled },
                         onUpdateSettings = onUpdateSettings,
                         onClose = { isSettingsOpen = false }
                     )
                 } else {
                     when (selectedTab) {
                         NavTab.HOME -> HomeScreen(
-                            latestMessage = messages.first(),
+                            latestMessage = messages.firstOrNull(),
                             showFeatured = settings.showFeaturedOnHome,
                             isSettingsOpen = isSettingsOpen,
                             onOpenSettings = { isSettingsOpen = true },
-                            isLatestDownloaded = downloadedIds.contains(messages.first().id),
+                            isLatestDownloaded = messages.firstOrNull()?.let { downloadedIds.contains(it.id) } ?: false,
                             onDownloadLatest = { item -> actionMessage = item },
                             onOpenMessage = {
                                 activeMessage = it
@@ -449,7 +494,7 @@ private fun FellowshipApp(
                             largeCards = settings.largeMessageCards,
                             onSelectMessage = { activeMessage = it },
                             onPlayMessage = {
-                                Toast.makeText(context, "Demo preview: \"${it.title}\"", Toast.LENGTH_SHORT).show()
+                                if (it.videoUrl.isNullOrBlank()) Toast.makeText(context, "No media file attached yet", Toast.LENGTH_SHORT).show() else { activeMessage = it }
                             },
                             onDownloadMessage = { item ->
                                 actionMessage = item
@@ -541,6 +586,11 @@ private fun FellowshipApp(
         UploadSheet(
             youtubeAccountEmail = youtubeAccount,
             onDismiss = { showUploadSheet = false },
+            onSetUploadMeta = { aud, ser, sName ->
+                pendingAudience = aud
+                pendingIsSeries = ser
+                pendingSeriesName = sName
+            },
             onOpenPrep = { isPrepOpen = true },
             onAddDevotion = {
                 isSettingsOpen = false

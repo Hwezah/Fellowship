@@ -26,35 +26,17 @@ data class DevotionItem(
     val date: String,
     val videoUrl: String? = null,
     val duration: String = "3:00",
-    @DrawableRes val thumbnailRes: Int = R.drawable.demo_thumb_2
+    @DrawableRes val thumbnailRes: Int = R.drawable.demo_thumb_2,
+    val audience: String = "All",
+    val isSeries: Boolean = false,
+    val seriesName: String = ""
 )
 
 class DevotionStore(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences("fellowship_devotions", Context.MODE_PRIVATE)
 
-    private val seeds = listOf(
-        DevotionItem(
-            id = "dev_seed_1",
-            type = DevotionType.TEXT,
-            title = "Quiet Strength for Today",
-            scriptureRef = "Isaiah 40:31",
-            body = "Before the rush of the day begins, take two quiet minutes to hand your schedule to God. Renewal rarely comes from doing more — it comes from waiting well, trusting His timing, and taking the next faithful step in peace.",
-            author = "Elder David",
-            date = "Dec 24, 2026"
-        ),
-        DevotionItem(
-            id = "dev_seed_2",
-            type = DevotionType.VIDEO,
-            title = "Morning Prayer & Reflection",
-            scriptureRef = "Psalm 23:1–3",
-            body = "A short 3-minute encouragement recorded for our church family to carry peace into work and home today.",
-            author = "Grace M.",
-            date = "Dec 23, 2026",
-            duration = "3:18",
-            thumbnailRes = R.drawable.demo_thumb_3
-        )
-    )
+    private val seeds: List<DevotionItem> = emptyList()
 
     fun load(): List<DevotionItem> {
         val raw = prefs.getString("items_json", null) ?: return seeds
@@ -64,9 +46,11 @@ class DevotionStore(context: Context) {
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 val type = runCatching { DevotionType.valueOf(o.getString("type")) }.getOrDefault(DevotionType.TEXT)
+                val id = o.getString("id")
+                if (id.startsWith("dev_seed_")) continue
                 list.add(
                     DevotionItem(
-                        id = o.getString("id"),
+                        id = id,
                         type = type,
                         title = o.getString("title"),
                         scriptureRef = o.optString("scriptureRef", ""),
@@ -75,11 +59,14 @@ class DevotionStore(context: Context) {
                         date = o.optString("date", todayLabel()),
                         videoUrl = o.optString("videoUrl", "").ifBlank { null },
                         duration = o.optString("duration", "3:00"),
-                        thumbnailRes = if (type == DevotionType.VIDEO) R.drawable.demo_thumb_3 else R.drawable.demo_thumb_2
+                        thumbnailRes = if (type == DevotionType.VIDEO) R.drawable.demo_thumb_3 else R.drawable.demo_thumb_2,
+                        audience = o.optString("audience", "All"),
+                        isSeries = o.optBoolean("isSeries", false),
+                        seriesName = o.optString("seriesName", "")
                     )
                 )
             }
-            list.ifEmpty { seeds }
+            list
         }.getOrDefault(seeds)
     }
 
@@ -89,7 +76,10 @@ class DevotionStore(context: Context) {
         scriptureRef: String,
         body: String,
         author: String,
-        videoUrl: String?
+        videoUrl: String?,
+        audience: String = "All",
+        isSeries: Boolean = false,
+        seriesName: String = ""
     ): List<DevotionItem> {
         val current = load().toMutableList()
         val item = DevotionItem(
@@ -102,7 +92,10 @@ class DevotionStore(context: Context) {
             date = todayLabel(),
             videoUrl = videoUrl?.trim()?.ifBlank { null },
             duration = if (type == DevotionType.VIDEO) "Video" else "",
-            thumbnailRes = if (type == DevotionType.VIDEO) R.drawable.demo_thumb_4 else R.drawable.demo_thumb_1
+            thumbnailRes = if (type == DevotionType.VIDEO) R.drawable.demo_thumb_4 else R.drawable.demo_thumb_1,
+            audience = audience.ifBlank { "All" },
+            isSeries = isSeries,
+            seriesName = if (isSeries) seriesName.trim() else ""
         )
         current.add(0, item)
         save(current)
@@ -129,6 +122,9 @@ class DevotionStore(context: Context) {
                     put("date", d.date)
                     put("videoUrl", d.videoUrl.orEmpty())
                     put("duration", d.duration)
+                    put("audience", d.audience)
+                    put("isSeries", d.isSeries)
+                    put("seriesName", d.seriesName)
                 }
             )
         }

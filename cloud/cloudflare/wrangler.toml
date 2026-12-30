@@ -1,0 +1,21 @@
+name = "jehovah-ezer-cloud"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Hard safety cap at 9.5 GB (9.5 * 1024^3 bytes) so R2 stays under the 10 GB free tier
+MAX_BYTES = "10200547328"
+# Single file limit: 500 MB
+MAX_FILE_BYTES = "524288000"
+# Warning threshold (80% of MAX_BYTES -> ~7.6 GB)
+WARN_PERCENT = "80"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "jehovah-ezer-media"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jehovah-ezer-db"
+# Replace with the ID returned by: npx wrangler d1 create jehovah-ezer-db
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
