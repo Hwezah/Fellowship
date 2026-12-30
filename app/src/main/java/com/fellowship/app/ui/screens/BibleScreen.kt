@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,12 +87,13 @@ fun BibleScreen(
     var showPickerSheet by remember { mutableStateOf(false) }
     var pickerBook by remember { mutableStateOf<BibleBook?>(null) }
     var showTextSettings by remember { mutableStateOf(false) }
+    var showVersionSheet by remember { mutableStateOf(false) }
     var activeVerseForSheet by remember { mutableStateOf<BibleVerse?>(null) }
 
     val activeBook = remember(activeBookId) { BibleData.bookById(activeBookId) ?: BibleData.books.first() }
     val readerListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    var englishTranslation by remember { mutableStateOf(EnglishBibleTranslation.BSB) }
+    var englishTranslation by remember { mutableStateOf(BibleApi.getSavedEnglishTranslation(context)) }
     var chapterVerses by remember(activeBook.id, activeChapter) { mutableStateOf(BibleData.chapterVerses(activeBook.id, activeChapter)) }
     var isLoadingChapter by remember { mutableStateOf(false) }
     var chapterError by remember { mutableStateOf<String?>(null) }
@@ -100,10 +102,11 @@ fun BibleScreen(
     var cachedCount by remember { mutableIntStateOf(BibleApi.cachedChapterCount(context)) }
     var targetScrollVerse by remember { mutableStateOf<Int?>(null) }
 
-    val hasBibleBackStep = activeVerseForSheet != null || showTextSettings || showPickerSheet || viewMode == BibleViewMode.BROWSE
+    val hasBibleBackStep = activeVerseForSheet != null || showVersionSheet || showTextSettings || showPickerSheet || viewMode == BibleViewMode.BROWSE
     BackHandler(enabled = hasBibleBackStep) {
         when {
             activeVerseForSheet != null -> activeVerseForSheet = null
+            showVersionSheet -> showVersionSheet = false
             showTextSettings -> showTextSettings = false
             showPickerSheet -> if (pickerBook != null) pickerBook = null else showPickerSheet = false
             viewMode == BibleViewMode.BROWSE -> when {
@@ -490,7 +493,7 @@ fun BibleScreen(
                             }
                             Text(text = "Bible", style = Type.hero)
                         }
-                        Tap(onClick = { viewMode = BibleViewMode.READER }, shape = RoundedCornerShape(50)) {
+                        Tap(onClick = { showVersionSheet = true }, shape = RoundedCornerShape(50)) {
                             Row(
                                 modifier = Modifier
                                     .height(40.dp)
@@ -500,15 +503,20 @@ fun BibleScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
                             ) {
                                 Text(
-                                    text = "${activeBook.abbr} $activeChapter",
+                                    text = englishTranslation.shortLabel,
                                     style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold)
                                 )
-                                Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.text, size = 20.dp)
+                                Lc(icon = L.drawable.lucide_ic_chevron_down, tint = Ink.text, size = 18.dp)
                             }
                         }
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text("English & Luganda (Bayibuli Entukuvu)", style = Type.meta)
+                    Text(
+                        text = "English & Luganda (Bayibuli Entukuvu)",
+                        style = Type.meta,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     Spacer(Modifier.height(14.dp))
 
@@ -860,6 +868,81 @@ fun BibleScreen(
         )
     }
 
+    // English Bible Version Picker Sheet (100% width)
+    if (showVersionSheet) {
+        BottomSheet(
+            title = "English Bible",
+            subtitle = "Choose your preferred translation",
+            onDismiss = { showVersionSheet = false },
+            contentPadding = 16.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                EnglishBibleTranslation.entries.forEach { tr ->
+                    val active = tr == englishTranslation
+                    Tap(
+                        onClick = {
+                            englishTranslation = tr
+                            BibleApi.saveEnglishTranslation(context, tr)
+                            showVersionSheet = false
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (active) Ink.accent.copy(alpha = 0.08f) else Color.Transparent)
+                                .padding(horizontal = 12.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.size(24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (active) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(Ink.accent.copy(alpha = 0.16f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Lc(
+                                            icon = L.drawable.lucide_ic_check,
+                                            tint = Ink.accent,
+                                            size = 15.dp
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = tr.label,
+                                style = Type.body.copy(
+                                    color = if (active) Ink.accent else Ink.text,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                    fontSize = 15.5.sp
+                                ),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = tr.shortLabel,
+                                style = Type.meta.copy(
+                                    color = if (active) Ink.accent else Ink.faint,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Aa Text Size Sheet
     if (showTextSettings) {
         BottomSheet(
@@ -939,12 +1022,35 @@ fun BibleScreen(
                     onPick = { langMode = BibleLangMode.entries[it] }
                 )
 
-                Text("English Translation", style = Type.overline)
-                BarChoices(
-                    options = EnglishBibleTranslation.entries.map { it.label },
-                    selectedIndex = EnglishBibleTranslation.entries.indexOf(englishTranslation),
-                    onPick = { englishTranslation = EnglishBibleTranslation.entries[it] }
+                Text(
+                    "English Translation · ${englishTranslation.label}",
+                    style = Type.overline
                 )
+                val enEntries = EnglishBibleTranslation.entries
+                val enRow1 = enEntries.take(3)
+                val enRow2 = enEntries.drop(3)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BarChoices(
+                        options = enRow1.map { it.shortLabel },
+                        selectedIndex = enRow1.indexOf(englishTranslation),
+                        onPick = {
+                            val picked = enRow1[it]
+                            englishTranslation = picked
+                            BibleApi.saveEnglishTranslation(context, picked)
+                        }
+                    )
+                    if (enRow2.isNotEmpty()) {
+                        BarChoices(
+                            options = enRow2.map { it.shortLabel },
+                            selectedIndex = enRow2.indexOf(englishTranslation),
+                            onPick = {
+                                val picked = enRow2[it]
+                                englishTranslation = picked
+                                BibleApi.saveEnglishTranslation(context, picked)
+                            }
+                        )
+                    }
+                }
 
                 val dlProg = bookDownloadProgress
                 Tap(

@@ -11,7 +11,11 @@ import java.net.URL
 
 enum class EnglishBibleTranslation(val id: String, val label: String, val shortLabel: String) {
     BSB("BSB", "Berean Standard Bible", "BSB"),
-    KJV("eng_kjv", "King James Version", "KJV");
+    KJV("eng_kjv", "King James Version", "KJV"),
+    WEB("eng_web", "World English Bible", "WEB"),
+    ASV("eng_asv", "American Standard Version", "ASV"),
+    BBE("eng_bbe", "Bible in Basic English", "BBE"),
+    YLT("eng_ylt", "Young's Literal Translation", "YLT");
 }
 
 object BibleApi {
@@ -19,6 +23,23 @@ object BibleApi {
     private const val BIBLE_API_FALLBACK = "https://bible-api.com/data"
     private const val PREFS_NAME = "fellowship_bible_api_prefs"
     private const val KEY_LUGANDA_ID = "luganda_translation_id"
+    private const val KEY_ENGLISH_TRANSLATION = "english_translation_id"
+
+    fun getSavedEnglishTranslation(context: Context): EnglishBibleTranslation {
+        val saved = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_ENGLISH_TRANSLATION, EnglishBibleTranslation.BSB.name)
+        return EnglishBibleTranslation.entries.firstOrNull { it.name == saved }
+            ?: EnglishBibleTranslation.BSB
+    }
+
+    fun saveEnglishTranslation(context: Context, translation: EnglishBibleTranslation) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_ENGLISH_TRANSLATION, translation.name)
+            .apply()
+    }
 
     private val usfmMap = mapOf(
         "gen" to "GEN", "exo" to "EXO", "lev" to "LEV", "num" to "NUM", "deu" to "DEU",
@@ -66,7 +87,14 @@ object BibleApi {
             val enMap = fetchTranslationChapter(context, englishTranslation.id, book.id, chapter)
                 .ifEmpty {
                     // Fallback to bible-api.com if HelloAO English translation fails
-                    fetchBibleApiFallback(context, if (englishTranslation == EnglishBibleTranslation.KJV) "kjv" else "web", book.id, chapter)
+                    val fallbackSlug = when (englishTranslation) {
+                        EnglishBibleTranslation.KJV -> "kjv"
+                        EnglishBibleTranslation.ASV -> "asv"
+                        EnglishBibleTranslation.BBE -> "bbe"
+                        EnglishBibleTranslation.YLT -> "ylt"
+                        else -> "web"
+                    }
+                    fetchBibleApiFallback(context, fallbackSlug, book.id, chapter)
                 }
 
             val lgMap = if (includeLuganda) {
