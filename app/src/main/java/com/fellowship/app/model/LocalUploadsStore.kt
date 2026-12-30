@@ -62,10 +62,13 @@ object LocalUploadsStore {
         fallbackExt: String,
         audience: String = "All",
         isSeries: Boolean = false,
-        seriesName: String = ""
+        seriesName: String = "",
+        customTitle: String = "",
+        customDescription: String = "",
+        customSpeaker: String = ""
     ): List<MessageItem> {
         val displayName = resolveDisplayName(context, uri) ?: "$kindLabel ${todayLabel()}"
-        val cleanTitle = displayName.substringBeforeLast(".").ifBlank { displayName }
+        val cleanTitle = customTitle.trim().ifBlank { displayName.substringBeforeLast(".").ifBlank { displayName } }
         val ext = displayName.substringAfterLast(".", fallbackExt).lowercase()
         val id = "local_${UUID.randomUUID().toString().take(8)}"
         val destFile = File(uploadsDir(context), "${id}.${ext}")
@@ -79,7 +82,7 @@ object LocalUploadsStore {
         val item = MessageItem(
             id = id,
             title = cleanTitle,
-            speaker = "Uploaded in app",
+            speaker = customSpeaker.trim().ifBlank { "Uploaded in app" },
             date = todayLabel(),
             duration = kindLabel,
             thumbnailRes = when (kindLabel) {
@@ -88,7 +91,7 @@ object LocalUploadsStore {
                 "Document" -> R.drawable.demo_thumb_4
                 else -> R.drawable.demo_thumb_2
             },
-            description = "Added directly to Jehovah Ezer ($displayName).",
+            description = customDescription.trim().ifBlank { "Added directly to Jehovah Ezer ($displayName)." },
             videoUrl = if (destFile.exists() && destFile.length() > 0L) Uri.fromFile(destFile).toString() else uri.toString(),
             isLocalDemo = false,
             audience = audience.ifBlank { "All" },
@@ -129,8 +132,53 @@ object LocalUploadsStore {
 
     private fun prependAndSave(context: Context, item: MessageItem): List<MessageItem> {
         val next = listOf(item) + load(context)
+        saveAll(context, next)
+        return next
+    }
+
+
+    fun updateMeta(
+        context: Context,
+        id: String,
+        title: String,
+        description: String,
+        speaker: String
+    ): List<MessageItem> {
+        val next = load(context).map { m ->
+            if (m.id == id) {
+                m.copy(
+                    title = title.trim().ifBlank { m.title },
+                    description = description.trim(),
+                    speaker = speaker.trim().ifBlank { m.speaker }
+                )
+            } else m
+        }
+        saveAll(context, next)
+        return next
+    }
+
+    fun delete(context: Context, id: String): List<MessageItem> {
+        val current = load(context)
+        val removed = current.firstOrNull { it.id == id }
+        removed?.videoUrl?.let { uriStr ->
+            runCatching {
+                val path = Uri.parse(uriStr).path
+                if (!path.isNullOrBlank()) {
+                    val f = File(path)
+                    if (f.exists() && f.absolutePath.startsWith(uploadsDir(context).absolutePath)) {
+                        f.delete()
+                    }
+                }
+            }
+        }
+        val next = current.filterNot { it.id == id }
+        saveAll(context, next)
+        return next
+    }
+
+    private fun saveAll(context: Context, items: List<MessageItem>) {
         val arr = JSONArray()
-        next.forEach { m ->
+        items.forEach { m ->
             arr.put(
                 JSONObject().apply {
                     put("id", m.id)
@@ -150,8 +198,8 @@ object LocalUploadsStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_ITEMS, arr.toString())
             .apply()
-        return next
     }
+
 
     private fun resolveDisplayName(context: Context, uri: Uri): String? = runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->

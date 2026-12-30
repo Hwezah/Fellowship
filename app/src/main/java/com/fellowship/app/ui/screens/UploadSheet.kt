@@ -6,11 +6,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,18 +33,97 @@ fun UploadSheet(
     onRecordVideo: () -> Unit,
     onPickVideoOrAudio: () -> Unit,
     onPickPhoto: () -> Unit,
+    onPickPhotoWithMeta: (title: String, caption: String, author: String) -> Unit = { _, _, _ -> onPickPhoto() },
     onPickDocument: () -> Unit,
     onConnectYouTubeAccount: (String) -> Unit,
     onSetUploadMeta: (audience: String, isSeries: Boolean, seriesName: String) -> Unit = { _, _, _ -> }
 ) {
     var showYouTubeConnect by remember { mutableStateOf(false) }
+    var showPhotoForm by remember { mutableStateOf(false) }
     var audience by remember { mutableStateOf("All") }
     var isSeries by remember { mutableStateOf(false) }
     var seriesName by remember { mutableStateOf("") }
 
     fun commitMeta() = onSetUploadMeta(audience, isSeries, seriesName)
 
-    if (showYouTubeConnect) {
+    if (showPhotoForm) {
+        var photoTitle by remember { mutableStateOf("") }
+        var photoCaption by remember { mutableStateOf("") }
+        var photoAuthor by remember { mutableStateOf("") }
+        BottomSheet(
+            title = "Upload photo",
+            onDismiss = { showPhotoForm = false },
+            rail = Ink.accent
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Add a title and accompanying text, then choose the photo from your phone.",
+                    style = Type.body
+                )
+                Field(
+                    value = photoTitle,
+                    onValue = { photoTitle = it },
+                    placeholder = "Title (e.g. Sunday Fellowship)",
+                    leading = L.drawable.lucide_ic_image
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 96.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Ink.text.copy(alpha = 0.06f))
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    if (photoCaption.isEmpty()) {
+                        Text(
+                            text = "Write text or announcement to accompany the photo...",
+                            style = Type.body.copy(color = Ink.faint)
+                        )
+                    }
+                    BasicTextField(
+                        value = photoCaption,
+                        onValueChange = { photoCaption = it },
+                        textStyle = Type.body.copy(color = Ink.text),
+                        cursorBrush = SolidColor(Ink.accent),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                    )
+                }
+                Field(
+                    value = photoAuthor,
+                    onValue = { photoAuthor = it },
+                    placeholder = "Posted by / speaker (optional)",
+                    leading = L.drawable.lucide_ic_user
+                )
+                Spacer(Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Ink.accent)
+                        .clickable {
+                            commitMeta()
+                            onDismiss()
+                            onPickPhotoWithMeta(
+                                photoTitle.trim(),
+                                photoCaption.trim(),
+                                photoAuthor.trim()
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Choose photo & upload",
+                        style = Type.label.copy(color = Ink.onAccent, fontWeight = FontWeight.Bold)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+    } else if (showYouTubeConnect) {
         var accountInput by remember { mutableStateOf(youtubeAccountEmail ?: "") }
         BottomSheet(
             title = "Import from YouTube",
@@ -177,33 +258,13 @@ fun UploadSheet(
             }
 
             SheetAction(
-                label = "Prep",
-                hint = "Sermon notes, highlights, PDF editing, convert & share",
-                icon = L.drawable.lucide_ic_pencil,
+                label = "Upload photo",
+                hint = "Share a photo with title & accompanying text",
+                icon = L.drawable.lucide_ic_image,
                 tint = Ink.accent,
                 onClick = {
-                    onDismiss()
-                    onOpenPrep()
-                }
-            )
-            SheetAction(
-                label = "Add devotion",
-                hint = "Publish a daily text or video encouragement",
-                icon = L.drawable.lucide_ic_bookmark,
-                onClick = {
                     commitMeta()
-                    onDismiss()
-                    onAddDevotion()
-                }
-            )
-            SheetAction(
-                label = "Record video",
-                hint = "Capture a live message with your camera",
-                icon = L.drawable.lucide_ic_video,
-                onClick = {
-                    commitMeta()
-                    onDismiss()
-                    onRecordVideo()
+                    showPhotoForm = true
                 }
             )
             SheetAction(
@@ -217,23 +278,32 @@ fun UploadSheet(
                 }
             )
             SheetAction(
-                label = "Import from YouTube",
-                hint = if (youtubeAccountEmail.isNullOrBlank()) "Paste a video link or connect a church channel" else "Connected: $youtubeAccountEmail",
-                icon = L.drawable.lucide_ic_upload,
-                tint = Ink.accent,
-                onClick = {
-                    commitMeta()
-                    showYouTubeConnect = true
-                }
-            )
-            SheetAction(
-                label = "Upload photo",
-                hint = "Share fellowship photos, flyers, or announcements",
-                icon = L.drawable.lucide_ic_image,
+                label = "Record video",
+                hint = "Capture a live message with your camera",
+                icon = L.drawable.lucide_ic_video,
                 onClick = {
                     commitMeta()
                     onDismiss()
-                    onPickPhoto()
+                    onRecordVideo()
+                }
+            )
+            SheetAction(
+                label = "Add devotion",
+                hint = "Publish a daily text or video encouragement",
+                icon = L.drawable.lucide_ic_bookmark,
+                onClick = {
+                    commitMeta()
+                    onDismiss()
+                    onAddDevotion()
+                }
+            )
+            SheetAction(
+                label = "Prep",
+                hint = "Sermon notes, highlights, PDF editing, convert & share",
+                icon = L.drawable.lucide_ic_pencil,
+                onClick = {
+                    onDismiss()
+                    onOpenPrep()
                 }
             )
             SheetAction(
@@ -244,6 +314,15 @@ fun UploadSheet(
                     commitMeta()
                     onDismiss()
                     onPickDocument()
+                }
+            )
+            SheetAction(
+                label = "Import from YouTube",
+                hint = if (youtubeAccountEmail.isNullOrBlank()) "Paste a video link or connect a church channel" else "Connected: $youtubeAccountEmail",
+                icon = L.drawable.lucide_ic_upload,
+                onClick = {
+                    commitMeta()
+                    showYouTubeConnect = true
                 }
             )
         }

@@ -4,7 +4,12 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -68,7 +73,8 @@ fun HomeScreen(
     onOpenMessage: (MessageItem) -> Unit,
     onAuthAction: (String) -> Unit,
     openAddDevotionTrigger: Int = 0,
-    onConsumedAddDevotionTrigger: () -> Unit = {}
+    onConsumedAddDevotionTrigger: () -> Unit = {},
+    isAdmin: Boolean = false
 ) {
     val context = LocalContext.current
     val devotionStore = remember(context) { DevotionStore(context) }
@@ -197,18 +203,35 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Tap + below to upload a sermon or connect Cloud Storage in Settings.",
+                        text = if (isAdmin) "Tap + below to upload a sermon or connect Cloud Storage in Settings." else "Check back soon for new messages.",
                         style = Type.meta.copy(color = Ink.muted, fontSize = 12.sp)
                     )
                 }
             } else {
+                val latestPhotoBitmap: ImageBitmap? = remember(latestMessage.id, latestMessage.videoUrl, latestMessage.duration) {
+                    if (!latestMessage.duration.equals("Photo", ignoreCase = true)) null
+                    else {
+                        val path = latestMessage.videoUrl?.let { android.net.Uri.parse(it).path }
+                        if (path.isNullOrBlank()) null
+                        else runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
                         .clip(RoundedCornerShape(10.dp))
                 ) {
-                    if (playingLatestInline && fullscreenItem == null) {
+                    if (latestPhotoBitmap != null) {
+                        Image(
+                            bitmap = latestPhotoBitmap,
+                            contentDescription = latestMessage.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clickable { onOpenMessage(latestMessage) }
+                        )
+                    } else if (playingLatestInline && fullscreenItem == null) {
                         InlineMessagePlayer(
                             item = latestMessage,
                             modifier = Modifier.fillMaxSize(),
@@ -258,9 +281,9 @@ fun HomeScreen(
                     ) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Lc(
-                                icon = if (isLatestDownloaded) L.drawable.lucide_ic_check else R.drawable.ic_download,
+                                icon = L.drawable.lucide_ic_ellipsis_vertical,
                                 tint = if (isLatestDownloaded) Ink.download else Ink.text,
-                                size = 26.dp
+                                size = 22.dp
                             )
                         }
                     }
@@ -279,26 +302,28 @@ fun HomeScreen(
                     Text(text = "Devotions", style = Type.display)
                     Text(text = "Daily video & text encouragement", style = Type.meta)
                 }
-                Tap(
-                    onClick = { AdminLock.requireAdmin("Enter admin PIN to add a devotion") { showAddDevotion = true } },
-                    shape = RoundedCornerShape(50)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .background(Ink.monoSelectedBg)
-                            .padding(horizontal = 16.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                if (isAdmin) {
+                    Tap(
+                        onClick = { AdminLock.requireAdmin("Enter admin PIN to add a devotion") { showAddDevotion = true } },
+                        shape = RoundedCornerShape(50)
                     ) {
-                        Lc(icon = L.drawable.lucide_ic_plus, tint = Ink.monoSelectedFg, size = 20.dp)
-                        Text(
-                            text = "Add",
-                            style = Type.label.copy(
-                                color = Ink.monoSelectedFg,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
+                        Row(
+                            modifier = Modifier
+                                .background(Ink.monoSelectedBg)
+                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Lc(icon = L.drawable.lucide_ic_plus, tint = Ink.monoSelectedFg, size = 20.dp)
+                            Text(
+                                text = "Add",
+                                style = Type.label.copy(
+                                    color = Ink.monoSelectedFg,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -307,12 +332,17 @@ fun HomeScreen(
 
             if (devotions.isEmpty()) {
                 Text(
-                    text = "No devotions posted yet. Admins can tap + Add to share one.",
+                    text = if (isAdmin) "No devotions posted yet. Tap + Add to share one." else "No devotions posted yet.",
                     style = Type.meta.copy(color = Ink.faint),
                     modifier = Modifier.padding(bottom = 20.dp)
                 )
             }
             devotions.forEach { dev ->
+                val customThumb: ImageBitmap? = remember(dev.thumbnailPath) {
+                    val path = dev.thumbnailPath
+                    if (path.isNullOrBlank()) null
+                    else runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+                }
                 if (dev.type == DevotionType.VIDEO) {
                     val asMsg = MessageItem(
                         id = dev.id,
@@ -342,15 +372,43 @@ fun HomeScreen(
                                     onExpand = { fullscreenItem = asMsg }
                                 )
                             } else {
-                                VideoThumbnailCard(
-                                    thumbnailRes = dev.thumbnailRes,
-                                    playButtonSize = 52.dp,
-                                    cornerRadius = 10.dp,
-                                    onClick = {
-                                        playingLatestInline = false
-                                        playingDevotionId = dev.id
+                                if (customThumb != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clickable {
+                                                playingLatestInline = false
+                                                playingDevotionId = dev.id
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Image(
+                                            bitmap = customThumb,
+                                            contentDescription = dev.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(52.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.Black.copy(alpha = 0.55f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Lc(icon = L.drawable.lucide_ic_play, tint = Color.White, size = 24.dp)
+                                        }
                                     }
-                                )
+                                } else {
+                                    VideoThumbnailCard(
+                                        thumbnailRes = dev.thumbnailRes,
+                                        playButtonSize = 52.dp,
+                                        cornerRadius = 10.dp,
+                                        onClick = {
+                                            playingLatestInline = false
+                                            playingDevotionId = dev.id
+                                        }
+                                    )
+                                }
                             }
                         }
                         Spacer(Modifier.height(10.dp))
@@ -411,6 +469,18 @@ fun HomeScreen(
                             .clickable { readingDevotion = dev }
                             .padding(16.dp)
                     ) {
+                        if (customThumb != null) {
+                            Image(
+                                bitmap = customThumb,
+                                contentDescription = dev.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(16f / 9f)
+                                    .clip(RoundedCornerShape(10.dp))
+                            )
+                            Spacer(Modifier.height(12.dp))
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -513,6 +583,19 @@ fun HomeScreen(
         var aiSourceText by remember { mutableStateOf("") }
         var aiBusy by remember { mutableStateOf(false) }
         val aiScope = rememberCoroutineScope()
+        var thumbnailPath by remember { mutableStateOf<String?>(null) }
+        val thumbPreview: ImageBitmap? = remember(thumbnailPath) {
+            val path = thumbnailPath
+            if (path.isNullOrBlank()) null
+            else runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+        }
+        val pickDevThumbLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.GetContent()
+        ) { uri ->
+            if (uri != null) {
+                thumbnailPath = devotionStore.saveThumbnailFromUri(context, uri)
+            }
+        }
 
         BottomSheet(
             title = "New Devotion",
@@ -726,6 +809,60 @@ fun HomeScreen(
                     placeholder = "Author / Speaker"
                 )
 
+                if (thumbPreview != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(12.dp))
+                    ) {
+                        Image(
+                            bitmap = thumbPreview,
+                            contentDescription = "Devotion thumbnail",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Tap(
+                            onClick = { thumbnailPath = null },
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(8.dp)
+                                .size(30.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.65f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Lc(icon = L.drawable.lucide_ic_x, tint = Color.White, size = 16.dp)
+                            }
+                        }
+                    }
+                }
+                Tap(
+                    onClick = { pickDevThumbLauncher.launch("image/*") },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .background(Ink.text.copy(alpha = 0.06f))
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Lc(icon = L.drawable.lucide_ic_image, tint = Ink.text, size = 18.dp)
+                        Text(
+                            text = if (thumbPreview != null) "Change thumbnail photo" else "Add thumbnail photo (optional)",
+                            style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.Medium)
+                        )
+                    }
+                }
+
                 Tap(
                     onClick = {
                         if (title.isBlank()) {
@@ -741,7 +878,8 @@ fun HomeScreen(
                                 videoUrl = if (chosenType == DevotionType.VIDEO) videoUrl else null,
                                 audience = audience,
                                 isSeries = isSeries,
-                                seriesName = seriesName
+                                seriesName = seriesName,
+                                thumbnailPath = thumbnailPath
                             )
                             Toast.makeText(context, "Devotion published", Toast.LENGTH_SHORT).show()
                             showAddDevotion = false

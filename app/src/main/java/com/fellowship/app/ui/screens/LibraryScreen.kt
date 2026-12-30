@@ -389,9 +389,9 @@ fun LibraryScreen(
                             ) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Lc(
-                                        icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
+                                        icon = L.drawable.lucide_ic_ellipsis_vertical,
                                         tint = if (saved) Ink.download else Ink.text,
-                                        size = 26.dp
+                                        size = 22.dp
                                     )
                                 }
                             }
@@ -485,9 +485,9 @@ fun LibraryScreen(
                                     ) {
                                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             Lc(
-                                                icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
+                                                icon = L.drawable.lucide_ic_ellipsis_vertical,
                                                 tint = if (saved) Ink.download else Ink.text,
-                                                size = 24.dp
+                                                size = 20.dp
                                             )
                                         }
                                     }

@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,6 +78,7 @@ import com.fellowship.app.ui.screens.HomeScreen
 import com.fellowship.app.ui.screens.LibraryScreen
 import com.fellowship.app.ui.screens.SearchScreen
 import com.fellowship.app.ui.screens.MessagesScreen
+import com.fellowship.app.ui.screens.RolePickerScreen
 import com.fellowship.app.ui.screens.SettingsScreen
 import com.fellowship.app.ui.screens.PrepScreen
 import com.fellowship.app.ui.screens.UploadSheet
@@ -216,6 +218,9 @@ private fun FellowshipApp(
     var pendingAudience by remember { mutableStateOf("All") }
     var pendingIsSeries by remember { mutableStateOf(false) }
     var pendingSeriesName by remember { mutableStateOf("") }
+    var pendingPhotoTitle by remember { mutableStateOf("") }
+    var pendingPhotoCaption by remember { mutableStateOf("") }
+    var pendingPhotoAuthor by remember { mutableStateOf("") }
 
     fun pushToCloud(item: MessageItem, kind: String) {
         if (!CloudStorage.canUpload(context)) return
@@ -261,6 +266,8 @@ private fun FellowshipApp(
     var isPrepOpen by remember { mutableStateOf(false) }
     var addDevotionTrigger by remember { mutableIntStateOf(0) }
     var showEntrySplash by rememberSaveable { mutableStateOf(true) }
+    var selectedRole by rememberSaveable { mutableStateOf<String?>(null) }
+    val isAdmin = selectedRole == "ADMIN"
     LaunchedEffect(Unit) {
         if (showEntrySplash) {
             delay(2600L)
@@ -268,6 +275,7 @@ private fun FellowshipApp(
         }
     }
     var actionMessage by remember { mutableStateOf<MessageItem?>(null) }
+    var editingMessage by remember { mutableStateOf<MessageItem?>(null) }
 
     BackHandler(
         enabled = isPrepOpen || showUploadSheet || actionMessage != null || isSettingsOpen || selectedTab != NavTab.HOME
@@ -358,7 +366,16 @@ private fun FellowshipApp(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
-            localUploads = LocalUploadsStore.addFromUri(context, uri, "Photo", "jpg", pendingAudience, pendingIsSeries, pendingSeriesName)
+            localUploads = LocalUploadsStore.addFromUri(
+                context, uri, "Photo", "jpg",
+                pendingAudience, pendingIsSeries, pendingSeriesName,
+                customTitle = pendingPhotoTitle,
+                customDescription = pendingPhotoCaption,
+                customSpeaker = pendingPhotoAuthor
+            )
+            pendingPhotoTitle = ""
+            pendingPhotoCaption = ""
+            pendingPhotoAuthor = ""
             localUploads.firstOrNull()?.let { pushToCloud(it, "Photo") }
             selectedTab = NavTab.LIBRARY
             Toast.makeText(context, "Photo added to Library", Toast.LENGTH_SHORT).show()
@@ -428,7 +445,8 @@ private fun FellowshipApp(
                         selectedTab = it
                     },
                     onOpenUpload = { AdminLock.requireAdmin("Enter admin PIN to upload content") { showUploadSheet = true } },
-                    onToggleSettings = { isSettingsOpen = !isSettingsOpen }
+                    onToggleSettings = { isSettingsOpen = !isSettingsOpen },
+                showUpload = isAdmin
                 )
             }
         }
@@ -481,6 +499,7 @@ private fun FellowshipApp(
                             },
                             openAddDevotionTrigger = addDevotionTrigger,
                             onConsumedAddDevotionTrigger = { addDevotionTrigger = 0 },
+                            isAdmin = isAdmin,
                             onAuthAction = { label ->
                                 Toast.makeText(context, "$label coming soon", Toast.LENGTH_SHORT).show()
                             }
@@ -531,6 +550,20 @@ private fun FellowshipApp(
         }
     }
 
+    if (!showEntrySplash && selectedRole == null) {
+        RolePickerScreen(
+            onSelectAdmin = {
+                AdminLock.requireAdmin("Enter admin password or PIN") {
+                    selectedRole = "ADMIN"
+                }
+            },
+            onSelectGuest = {
+                AdminLock.relock()
+                selectedRole = "GUEST"
+            }
+        )
+    }
+
     AnimatedVisibility(
         visible = showEntrySplash,
         exit = fadeOut(tween(450))
@@ -544,11 +577,47 @@ private fun FellowshipApp(
 
     val sheetItem = actionMessage
     if (sheetItem != null) {
+        val isLocalUpload = localUploads.any { it.id == sheetItem.id }
+        val isDownloaded = downloadedIds.contains(sheetItem.id)
+        val isCloudItem = cloudMessages.any { it.id == sheetItem.id }
         BottomSheet(
             title = sheetItem.title,
             onDismiss = { actionMessage = null },
             contentPadding = 0.dp
         ) {
+            SheetAction(
+                label = "Open",
+                hint = "Open and view this content",
+                icon = com.composables.icons.lucide.R.drawable.lucide_ic_play,
+                tint = Ink.text,
+                onClick = {
+                    activeMessage = sheetItem
+                    selectedTab = NavTab.MESSAGES
+                    actionMessage = null
+                }
+            )
+            if (isAdmin && isLocalUpload) {
+                SheetAction(
+                    label = "Edit details",
+                    hint = "Update title, text, or speaker",
+                    icon = com.composables.icons.lucide.R.drawable.lucide_ic_pencil,
+                    tint = Ink.text,
+                    onClick = {
+                        editingMessage = sheetItem
+                        actionMessage = null
+                    }
+                )
+            }
+            SheetAction(
+                label = "Share",
+                hint = "Opens Android share sheet",
+                icon = com.composables.icons.lucide.R.drawable.lucide_ic_share_2,
+                tint = Ink.text,
+                onClick = {
+                    DownloadHelper.shareMessage(context, sheetItem, MediaFormat.NOTES_TXT)
+                    actionMessage = null
+                }
+            )
             MediaFormat.entries.forEach { fmt ->
                 SheetAction(
                     label = "Download ${fmt.label}",
@@ -563,15 +632,115 @@ private fun FellowshipApp(
                     }
                 )
             }
-            SheetAction(
-                label = "Share sermon notes / link",
-                hint = "Opens Android share sheet",
-                icon = com.composables.icons.lucide.R.drawable.lucide_ic_share_2,
-                onClick = {
-                    DownloadHelper.shareMessage(context, sheetItem, MediaFormat.NOTES_TXT)
-                    actionMessage = null
+            if (isLocalUpload || isDownloaded) {
+                SheetAction(
+                    label = "Delete from my library",
+                    hint = "Removes only your local copy (does not affect cloud storage)",
+                    icon = com.composables.icons.lucide.R.drawable.lucide_ic_trash_2,
+                    tint = Ink.text,
+                    onClick = {
+                        if (isLocalUpload) {
+                            localUploads = LocalUploadsStore.delete(context, sheetItem.id)
+                        }
+                        if (isDownloaded) {
+                            downloadedIds = DownloadHelper.removeDownloaded(context, sheetItem.id)
+                        }
+                        if (activeMessage?.id == sheetItem.id) {
+                            activeMessage = (cloudMessages + localUploads + youtubeMessages).firstOrNull { it.id != sheetItem.id }
+                        }
+                        actionMessage = null
+                        Toast.makeText(context, "Removed from your local library", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
+            if (isAdmin && isCloudItem) {
+                SheetAction(
+                    label = "Delete from cloud (Admin only)",
+                    hint = "Permanently deletes for everyone from Cloudflare R2",
+                    icon = com.composables.icons.lucide.R.drawable.lucide_ic_trash_2,
+                    tint = Ink.danger,
+                    onClick = {
+                        val target = sheetItem
+                        actionMessage = null
+                        AdminLock.requireAdmin("Enter admin PIN to delete from cloud") {
+                            if (!CloudStorage.canUpload(context)) {
+                                Toast.makeText(context, "Admin Upload Token required in Settings → Cloud Storage", Toast.LENGTH_LONG).show()
+                            } else {
+                                appScope.launch {
+                                    CloudStorage.deleteMessage(context, target.id)
+                                        .onSuccess { usage ->
+                                            cloudMessages = cloudMessages.filterNot { it.id == target.id }
+                                            if (activeMessage?.id == target.id) {
+                                                activeMessage = (cloudMessages + localUploads + youtubeMessages).firstOrNull()
+                                            }
+                                            Toast.makeText(context, "Deleted from cloud (${usage.usedLabel} / ${usage.maxLabel})", Toast.LENGTH_SHORT).show()
+                                        }
+                                        .onFailure { err ->
+                                            Toast.makeText(context, err.message ?: "Cloud delete failed", Toast.LENGTH_LONG).show()
+                                        }
+                                }
+                            }
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+
+    val editItem = editingMessage
+    if (editItem != null) {
+        var editTitle by remember(editItem.id) { mutableStateOf(editItem.title) }
+        var editDesc by remember(editItem.id) { mutableStateOf(editItem.description) }
+        var editSpeaker by remember(editItem.id) { mutableStateOf(editItem.speaker) }
+        BottomSheet(
+            title = "Edit details",
+            onDismiss = { editingMessage = null }
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                com.fellowship.app.ui.components.Field(
+                    value = editTitle,
+                    onValue = { editTitle = it },
+                    placeholder = "Title"
+                )
+                com.fellowship.app.ui.components.Field(
+                    value = editDesc,
+                    onValue = { editDesc = it },
+                    placeholder = "Accompanying text / description"
+                )
+                com.fellowship.app.ui.components.Field(
+                    value = editSpeaker,
+                    onValue = { editSpeaker = it },
+                    placeholder = "Author / Speaker"
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                        .background(Ink.accent)
+                        .clickable {
+                            localUploads = LocalUploadsStore.updateMeta(
+                                context, editItem.id, editTitle, editDesc, editSpeaker
+                            )
+                            val updated = localUploads.firstOrNull { it.id == editItem.id }
+                            if (updated != null && activeMessage?.id == editItem.id) {
+                                activeMessage = updated
+                            }
+                            editingMessage = null
+                            Toast.makeText(context, "Updated!", Toast.LENGTH_SHORT).show()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Save changes",
+                        style = Type.label.copy(color = Ink.onAccent, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    )
                 }
-            )
+            }
         }
     }
 
@@ -607,6 +776,12 @@ private fun FellowshipApp(
             },
             onPickVideoOrAudio = { pickMediaLauncher.launch(arrayOf("video/*", "audio/*")) },
             onPickPhoto = { pickPhotoLauncher.launch("image/*") },
+            onPickPhotoWithMeta = { title, caption, author ->
+                pendingPhotoTitle = title
+                pendingPhotoCaption = caption
+                pendingPhotoAuthor = author
+                pickPhotoLauncher.launch("image/*")
+            },
             onPickDocument = { pickDocLauncher.launch(arrayOf("application/pdf", "text/*", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "*/*")) },
             onConnectYouTubeAccount = { acct ->
                 youtubeAccount = acct

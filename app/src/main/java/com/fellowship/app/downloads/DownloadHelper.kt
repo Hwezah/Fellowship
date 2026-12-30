@@ -79,6 +79,13 @@ object DownloadHelper {
             ?.toSet() ?: emptySet()
     }
 
+    fun removeDownloaded(context: Context, id: String): Set<String> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val next = (prefs.getStringSet(KEY_IDS, emptySet())?.toSet() ?: emptySet()) - id
+        prefs.edit().putStringSet(KEY_IDS, next).apply()
+        return next
+    }
+
     fun downloadsDir(context: Context): File {
         val pub = runCatching {
             File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Fellowship").apply { mkdirs() }

@@ -121,9 +121,9 @@ fun MessagesScreen(
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 val saved = downloadedIds.contains(activeMessage.id)
                                 Lc(
-                                    icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
+                                    icon = L.drawable.lucide_ic_ellipsis_vertical,
                                     tint = if (saved) Ink.download else Ink.text,
-                                    size = 27.dp
+                                    size = 22.dp
                                 )
                             }
                         }
@@ -215,9 +215,9 @@ fun MessagesScreen(
                             Tap(onClick = { onDownloadMessage(item) }, modifier = Modifier.size(38.dp)) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Lc(
-                                        icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
+                                        icon = L.drawable.lucide_ic_ellipsis_vertical,
                                         tint = if (saved) Ink.download else Ink.text,
-                                        size = 27.dp
+                                        size = 22.dp
                                     )
                                 }
                             }
@@ -298,9 +298,9 @@ fun MessagesScreen(
                                     Tap(onClick = { onDownloadMessage(item) }, modifier = Modifier.size(30.dp)) {
                                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             Lc(
-                                                icon = if (saved) L.drawable.lucide_ic_check else R.drawable.ic_download,
+                                                icon = L.drawable.lucide_ic_ellipsis_vertical,
                                                 tint = if (saved) Ink.download else Ink.text,
-                                                size = 25.dp
+                                                size = 20.dp
                                             )
                                         }
                                     }

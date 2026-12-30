@@ -2,6 +2,8 @@ package com.fellowship.app.model
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
+import java.io.File
 import androidx.annotation.DrawableRes
 import com.fellowship.app.R
 import org.json.JSONArray
@@ -29,7 +31,8 @@ data class DevotionItem(
     @DrawableRes val thumbnailRes: Int = R.drawable.demo_thumb_2,
     val audience: String = "All",
     val isSeries: Boolean = false,
-    val seriesName: String = ""
+    val seriesName: String = "",
+    val thumbnailPath: String? = null
 )
 
 class DevotionStore(context: Context) {
@@ -62,7 +65,8 @@ class DevotionStore(context: Context) {
                         thumbnailRes = if (type == DevotionType.VIDEO) R.drawable.demo_thumb_3 else R.drawable.demo_thumb_2,
                         audience = o.optString("audience", "All"),
                         isSeries = o.optBoolean("isSeries", false),
-                        seriesName = o.optString("seriesName", "")
+                        seriesName = o.optString("seriesName", ""),
+                        thumbnailPath = o.optString("thumbnailPath", "").ifBlank { null }
                     )
                 )
             }
@@ -79,7 +83,8 @@ class DevotionStore(context: Context) {
         videoUrl: String?,
         audience: String = "All",
         isSeries: Boolean = false,
-        seriesName: String = ""
+        seriesName: String = "",
+        thumbnailPath: String? = null
     ): List<DevotionItem> {
         val current = load().toMutableList()
         val item = DevotionItem(
@@ -95,7 +100,8 @@ class DevotionStore(context: Context) {
             thumbnailRes = if (type == DevotionType.VIDEO) R.drawable.demo_thumb_4 else R.drawable.demo_thumb_1,
             audience = audience.ifBlank { "All" },
             isSeries = isSeries,
-            seriesName = if (isSeries) seriesName.trim() else ""
+            seriesName = if (isSeries) seriesName.trim() else "",
+            thumbnailPath = thumbnailPath?.ifBlank { null }
         )
         current.add(0, item)
         save(current)
@@ -125,11 +131,22 @@ class DevotionStore(context: Context) {
                     put("audience", d.audience)
                     put("isSeries", d.isSeries)
                     put("seriesName", d.seriesName)
+                    put("thumbnailPath", d.thumbnailPath.orEmpty())
                 }
             )
         }
         prefs.edit().putString("items_json", arr.toString()).apply()
     }
+
+
+    fun saveThumbnailFromUri(context: Context, uri: Uri): String? = runCatching {
+        val dir = File(context.applicationContext.filesDir, "devotion_thumbs").apply { mkdirs() }
+        val file = File(dir, "thumb_${UUID.randomUUID().toString().take(8)}.jpg")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            file.outputStream().use { output -> input.copyTo(output) }
+        }
+        if (file.exists() && file.length() > 0L) file.absolutePath else null
+    }.getOrNull()
 
     private fun todayLabel(): String =
         SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date())
