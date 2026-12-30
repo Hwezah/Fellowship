@@ -55,6 +55,14 @@ import kotlinx.coroutines.delay
  * - Real resolution switching (honoring Data Saver (Streaming)) without resetting playback position.
  * - Calls [onFallbackToWeb] if NewPipe extraction fails so playback never breaks.
  */
+/** Keeps extracted YouTube streams & current position when toggling inline <-> fullscreen. */
+private object SharedYtHandover {
+    var youtubeId: String? = null
+    var positionMs: Long = 0L
+    var quality: String? = null
+    var streams: List<YtStream>? = null
+}
+
 @OptIn(UnstableApi::class)
 @Composable
 fun NativeYouTubePlayer(
@@ -145,17 +153,25 @@ fun NativeYouTubePlayer(
         }
     }
 
-    // Extract streams on background thread via NewPipeExtractor
+    // Extract streams on background thread (or reuse immediately when switching inline <-> fullscreen)
     LaunchedEffect(youtubeId) {
-        val found = runCatching { YouTubeNativeExtractor.extractStreams(youtubeId) }.getOrDefault(emptyList())
+        val reused = if (SharedYtHandover.youtubeId == youtubeId) SharedYtHandover.streams else null
+        val resumePos = if (SharedYtHandover.youtubeId == youtubeId) SharedYtHandover.positionMs else 0L
+        if (SharedYtHandover.youtubeId == youtubeId && !SharedYtHandover.quality.isNullOrBlank()) {
+            activeQuality = SharedYtHandover.quality!!
+        }
+        val found = reused ?: runCatching { YouTubeNativeExtractor.extractStreams(youtubeId) }.getOrDefault(emptyList())
         if (found.isEmpty()) {
             onFallbackToWeb()
         } else {
+            SharedYtHandover.youtubeId = youtubeId
+            SharedYtHandover.streams = found
             streams = found
             val initial = YouTubeNativeExtractor.pickForQuality(found, activeQuality)
             selectedStream = initial
             if (initial != null) {
                 player.setMediaSource(buildMediaSource(initial))
+                if (resumePos > 0L) player.seekTo(resumePos)
                 player.prepare()
                 player.playWhenReady = true
             } else {
@@ -170,6 +186,10 @@ fun NativeYouTubePlayer(
             if (dragging == null) {
                 atMs = player.currentPosition.coerceAtLeast(0L)
                 if (player.duration > 0L) totalMs = player.duration
+                if (SharedYtHandover.youtubeId == youtubeId && atMs > 0L) {
+                    SharedYtHandover.positionMs = atMs
+                    SharedYtHandover.quality = activeQuality
+                }
             }
             delay(350L)
         }
@@ -225,6 +245,7 @@ fun NativeYouTubePlayer(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     useController = false
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     this.player = player
                 }
@@ -235,16 +256,16 @@ fun NativeYouTubePlayer(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Clean thumbnail cover until first decoded video frame appears
+        // Clean centered thumbnail cover (no duplicate play button) until first decoded frame appears
         if (!hasRenderedFirstFrame) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
-                CloudVideoThumbnail(
-                    videoUrl = item.videoUrl,
-                    fallbackThumbnailRes = item.thumbnailRes,
+            Box(
+                modifier = Modifier.fillMaxSize().background(Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
+                CloudPhotoImage(
+                    urlOrPath = "https://i.ytimg.com/vi/$youtubeId/hqdefault.jpg",
                     contentDescription = item.title,
-                    playButtonSize = 56.dp,
-                    cornerRadius = 0.dp,
-                    onClick = togglePlay
+                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                 )
             }
         }
@@ -308,7 +329,7 @@ fun NativeYouTubePlayer(
             ) {
                 if (fullscreen) {
                     Tap(
-                        onClick = onExpand,
+                        onClick = { SharedYtHandover.youtubeId = youtubeId; SharedYtHandover.positionMs = player.currentPosition.coerceAtLeast(0L); SharedYtHandover.quality = activeQuality; SharedYtHandover.streams = streams; onExpand() },
                         shape = CircleShape,
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -362,25 +383,27 @@ fun NativeYouTubePlayer(
                     }
                 }
 
-                // Center play / pause button
-                Tap(
-                    onClick = togglePlay,
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(62.dp)
-                ) {
-                    Box(
+                // Center play / pause button (hidden while buffering so DancingDots sit cleanly alone)
+                if (!buffering) {
+                    Tap(
+                        onClick = togglePlay,
+                        shape = CircleShape,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.55f)),
-                        contentAlignment = Alignment.Center
+                            .align(Alignment.Center)
+                            .size(62.dp)
                     ) {
-                        Lc(
-                            icon = if (playing) R.drawable.ic_pause_bars else L.drawable.lucide_ic_play,
-                            tint = Color.White,
-                            size = 28.dp
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.55f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Lc(
+                                icon = if (playing) R.drawable.ic_pause_bars else L.drawable.lucide_ic_play,
+                                tint = Color.White,
+                                size = 28.dp
+                            )
+                        }
                     }
                 }
 

@@ -163,14 +163,16 @@ fun CloudVideoThumbnail(
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize()
             )
-            Box(
-                modifier = Modifier
-                    .size(playButtonSize)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Lc(icon = L.drawable.lucide_ic_play, tint = Color.White, size = playButtonSize * 0.44f)
+            if (playButtonSize > 0.dp) {
+                Box(
+                    modifier = Modifier
+                        .size(playButtonSize)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Lc(icon = L.drawable.lucide_ic_play, tint = Color.White, size = playButtonSize * 0.44f)
+                }
             }
         }
         return
