@@ -281,6 +281,18 @@ object DownloadHelper {
         }
 
         val queueId = "${item.id}_${format.ext}"
+        val rawUrl = item.videoUrl.orEmpty()
+        val isYouTube = item.id.startsWith("yt_") ||
+            rawUrl.contains("youtube.com", ignoreCase = true) ||
+            rawUrl.contains("youtu.be", ignoreCase = true)
+        if (isYouTube) {
+            Toast.makeText(
+                context,
+                "YouTube videos can't be downloaded directly — use YouTube's Download button or share Notes.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
         if (item.videoUrl.isNullOrBlank()) {
             markDownloaded(context, item.id)
             onMarkedDownloaded(item.id)

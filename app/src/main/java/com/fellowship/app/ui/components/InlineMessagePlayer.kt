@@ -6,6 +6,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.view.Surface
 import android.view.TextureView
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
 import com.composables.icons.lucide.R as L
 import com.fellowship.app.R
 import com.fellowship.app.model.MessageItem
@@ -207,6 +209,15 @@ fun InlineMessagePlayer(
 
     if (youtubeId != null) {
         val ytWebViewRef = remember(item.id) { mutableStateOf<WebView?>(null) }
+        var ytPlaying by remember(item.id) { mutableStateOf(false) }
+        var ytAt by remember(item.id) { mutableFloatStateOf(0f) }
+        var ytTotal by remember(item.id) { mutableFloatStateOf(fallbackDuration) }
+        var ytDragging by remember(item.id) { mutableStateOf<Float?>(null) }
+        var ytControlsVisible by remember(item.id) { mutableStateOf(true) }
+        var ytShownAt by remember(item.id) { mutableLongStateOf(System.currentTimeMillis()) }
+        var ytSeekFlash by remember(item.id) { mutableIntStateOf(0) }
+        var ytLoading by remember(item.id) { mutableStateOf(true) }
+
         val ytQualCode: (String) -> String = { q ->
             when (q) {
                 "1080p" -> "hd1080"
@@ -219,6 +230,42 @@ fun InlineMessagePlayer(
             }
         }
         val initialYtQual = ytQualCode(activeQuality)
+
+        val ytTogglePlay: () -> Unit = {
+            if (ytPlaying) {
+                ytWebViewRef.value?.evaluateJavascript("ytPause();", null)
+                ytPlaying = false
+            } else {
+                ytWebViewRef.value?.evaluateJavascript("ytPlay();", null)
+                ytPlaying = true
+            }
+            ytControlsVisible = true
+            ytShownAt = System.currentTimeMillis()
+        }
+
+        val ytSeekTo: (Float) -> Unit = { sec ->
+            val clamped = sec.coerceIn(0f, ytTotal.coerceAtLeast(1f))
+            ytAt = clamped
+            ytWebViewRef.value?.evaluateJavascript("ytSeek($clamped);", null)
+            ytShownAt = System.currentTimeMillis()
+        }
+
+        LaunchedEffect(ytPlaying, ytControlsVisible, ytShownAt, ytDragging, showQualitySheet) {
+            if (ytPlaying && ytControlsVisible && ytDragging == null && !showQualitySheet) {
+                delay(3000L)
+                if (System.currentTimeMillis() - ytShownAt >= 2900L && ytPlaying && ytDragging == null && !showQualitySheet) {
+                    ytControlsVisible = false
+                }
+            }
+        }
+
+        LaunchedEffect(ytSeekFlash) {
+            if (ytSeekFlash != 0) {
+                delay(650L)
+                ytSeekFlash = 0
+            }
+        }
+
         Box(modifier = modifier.background(Color.Black)) {
             AndroidView(
                 factory = { ctx ->
@@ -227,13 +274,43 @@ fun InlineMessagePlayer(
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.mediaPlaybackRequiresUserGesture = false
-                        settings.cacheMode = WebSettings.LOAD_DEFAULT
+                        settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
                         webChromeClient = WebChromeClient()
                         webViewClient = WebViewClient()
                         settings.loadWithOverviewMode = true
                         settings.useWideViewPort = true
                         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                         setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+
+                        addJavascriptInterface(object {
+                            @JavascriptInterface
+                            fun onReady(duration: Float) {
+                                post {
+                                    ytLoading = false
+                                    if (duration > 0f) ytTotal = duration
+                                }
+                            }
+
+                            @JavascriptInterface
+                            fun onState(state: Int) {
+                                post {
+                                    when (state) {
+                                        1 -> { ytPlaying = true; ytLoading = false; ytShownAt = System.currentTimeMillis() }
+                                        2, 0 -> { ytPlaying = false; ytLoading = false; ytControlsVisible = true }
+                                        3 -> { ytLoading = true }
+                                    }
+                                }
+                            }
+
+                            @JavascriptInterface
+                            fun onTime(current: Float, duration: Float) {
+                                post {
+                                    if (ytDragging == null) ytAt = current.coerceAtLeast(0f)
+                                    if (duration > 0f) ytTotal = duration
+                                }
+                            }
+                        }, "YtBridge")
+
                         val origin = "https://jehovah-ezer-cloud.jehovahezer2026.workers.dev"
                         val html = """
                             <!DOCTYPE html>
@@ -243,7 +320,7 @@ fun InlineMessagePlayer(
                               <meta name="referrer" content="strict-origin-when-cross-origin">
                               <style>
                                 html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
-                                #player { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+                                #player { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
                               </style>
                             </head>
                             <body>
@@ -257,31 +334,46 @@ fun InlineMessagePlayer(
                                     videoId: '$youtubeId',
                                     playerVars: {
                                       playsinline: 1,
+                                      controls: 0,
+                                      disablekb: 1,
+                                      fs: 0,
+                                      iv_load_policy: 3,
                                       rel: 0,
                                       modestbranding: 1,
-                                      controls: 1,
                                       enablejsapi: 1,
                                       origin: '$origin'
                                     },
                                     events: {
                                       onReady: function(e) {
                                         if (desiredQual && desiredQual !== 'default') {
-                                          try { e.target.setPlaybackQuality(desiredQual); } catch(_) {}
+                                          try { if (e.target.setPlaybackQualityRange) e.target.setPlaybackQualityRange(desiredQual, desiredQual); e.target.setPlaybackQuality(desiredQual); } catch(_) {}
                                         }
+                                        try { YtBridge.onReady(e.target.getDuration() || 0); } catch(_) {}
+                                        setInterval(function() {
+                                          try {
+                                            if (ytPlayer && ytPlayer.getCurrentTime) {
+                                              YtBridge.onTime(ytPlayer.getCurrentTime() || 0, ytPlayer.getDuration() || 0);
+                                            }
+                                          } catch(_) {}
+                                        }, 500);
                                       },
                                       onStateChange: function(e) {
                                         if (e.data === 1 && desiredQual && desiredQual !== 'default') {
-                                          try { e.target.setPlaybackQuality(desiredQual); } catch(_) {}
+                                          try { if (e.target.setPlaybackQualityRange) e.target.setPlaybackQualityRange(desiredQual, desiredQual); e.target.setPlaybackQuality(desiredQual); } catch(_) {}
                                         }
+                                        try { YtBridge.onState(e.data); } catch(_) {}
                                       }
                                     }
                                   });
                                 }
+                                function ytPlay() { if (ytPlayer && ytPlayer.playVideo) ytPlayer.playVideo(); }
+                                function ytPause() { if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); }
+                                function ytSeek(s) { if (ytPlayer && ytPlayer.seekTo) ytPlayer.seekTo(s, true); }
                                 function setYtQuality(q) {
                                   desiredQual = q;
-                                  if (ytPlayer && ytPlayer.setPlaybackQuality) {
-                                    try { ytPlayer.setPlaybackQuality(q); } catch(_) {}
-                                  }
+                                  if (!ytPlayer) return;
+                                  try { if (ytPlayer.setPlaybackQualityRange) ytPlayer.setPlaybackQualityRange(q, q); } catch(_) {}
+                                  try { if (ytPlayer.setPlaybackQuality) ytPlayer.setPlaybackQuality(q); } catch(_) {}
                                 }
                               </script>
                             </body>
@@ -293,80 +385,252 @@ fun InlineMessagePlayer(
                 },
                 modifier = Modifier.fillMaxSize()
             )
-            // Top-right resolution chip (Auto / 480p / etc.) + Expand button
-            Row(
+
+            // Full-frame transparent gesture shield: blocks YouTube's built-in chrome & handles our tap/double-tap
+            Box(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Tap(
-                    onClick = { showQualitySheet = true },
-                    shape = RoundedCornerShape(50)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .background(Color.Black.copy(alpha = 0.65f))
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = activeQuality,
-                            style = Type.meta.copy(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        )
-                    }
-                }
-                if (!fullscreen) {
-                    Tap(onClick = expandToFull, shape = CircleShape) {
-                        Lc(
-                            icon = L.drawable.lucide_ic_maximize,
-                            modifier = Modifier.padding(8.dp),
-                            tint = Color.White,
-                            size = 24.dp
-                        )
-                    }
-                }
-            }
-            if (fullscreen) {
-                Tap(
-                    onClick = expandToFull,
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(18.dp)
-                        .size(56.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.6f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Color.White, size = 32.dp)
-                    }
-                }
-            }
-            if (showQualitySheet) {
-                val ytQuals = listOf("Auto", "1080p", "720p", "480p", "360p", "240p")
-                BottomSheet(
-                    title = "YouTube quality",
-                    onDismiss = { showQualitySheet = false },
-                    contentPadding = 0.dp
-                ) {
-                    ytQuals.forEach { q ->
-                        val picked = activeQuality == q
-                        SheetAction(
-                            label = if (q == "Auto") "Auto (recommended)" else q,
-                            hint = if (picked) "Selected" else if (appSettings.dataSaverStreaming && q == appSettings.dataSaverStreamingResolution) "Data Saver cap" else null,
-                            icon = if (picked) L.drawable.lucide_ic_check else L.drawable.lucide_ic_video,
-                            onClick = {
-                                activeQuality = q
-                                val code = ytQualCode(q)
-                                ytWebViewRef.value?.evaluateJavascript("setYtQuality('$code');", null)
-                                showQualitySheet = false
+                    .fillMaxSize()
+                    .pointerInput(item.id) {
+                        detectTapGestures(
+                            onTap = {
+                                ytControlsVisible = !ytControlsVisible
+                                if (ytControlsVisible) ytShownAt = System.currentTimeMillis()
+                            },
+                            onDoubleTap = { offset ->
+                                if (offset.x < size.width / 2f) {
+                                    ytSeekTo(ytAt - 10f)
+                                    ytSeekFlash = -1
+                                } else {
+                                    ytSeekTo(ytAt + 10f)
+                                    ytSeekFlash = 1
+                                }
                             }
                         )
+                    }
+            )
+
+            // Loading dots
+            if (ytLoading) {
+                DancingDots(color = Color.White, modifier = Modifier.align(Alignment.Center))
+            }
+
+            // Double-tap seek flash
+            if (ytSeekFlash != 0) {
+                Box(
+                    modifier = Modifier
+                        .align(if (ytSeekFlash < 0) Alignment.CenterStart else Alignment.CenterEnd)
+                        .padding(horizontal = 28.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .padding(14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Lc(
+                        icon = if (ytSeekFlash < 0) L.drawable.lucide_ic_rewind else L.drawable.lucide_ic_fast_forward,
+                        tint = Color.White,
+                        size = 24.dp
+                    )
+                }
+            }
+
+            // Simplified Fellowship/WatchHub controls overlay
+            AnimatedVisibility(
+                visible = ytControlsVisible || !ytPlaying,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.32f))
+                ) {
+                    // Fullscreen back button (top-left)
+                    if (fullscreen) {
+                        Tap(
+                            onClick = expandToFull,
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(18.dp)
+                                .size(56.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.55f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Color.White, size = 32.dp)
+                            }
+                        }
+                    }
+
+                    // Top-right: simplified resolution pill + expand icon
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Tap(onClick = { showQualitySheet = true }, shape = RoundedCornerShape(50)) {
+                            Box(
+                                modifier = Modifier
+                                    .background(Color.Black.copy(alpha = 0.65f))
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = activeQuality,
+                                    style = Type.meta.copy(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                )
+                            }
+                        }
+                        if (!fullscreen) {
+                            Tap(onClick = expandToFull, shape = CircleShape) {
+                                Lc(
+                                    icon = L.drawable.lucide_ic_maximize,
+                                    modifier = Modifier.padding(8.dp),
+                                    tint = Color.White,
+                                    size = 24.dp
+                                )
+                            }
+                        }
+                    }
+
+                    // Center play / pause button
+                    Tap(
+                        onClick = ytTogglePlay,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(62.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.55f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Lc(
+                                icon = if (ytPlaying) R.drawable.ic_pause_bars else L.drawable.lucide_ic_play,
+                                tint = Color.White,
+                                size = 28.dp
+                            )
+                        }
+                    }
+
+                    // Bottom bar: clean time labels + thin red scrubber
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        val shownSec = ytDragging ?: ytAt
+                        val frac = (shownSec / ytTotal.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = formatClock(shownSec),
+                                style = Type.meta.copy(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = formatClock(ytTotal),
+                                style = Type.meta.copy(color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(26.dp)
+                                .pointerInput(item.id, ytTotal) {
+                                    detectTapGestures { offset ->
+                                        val sec = (offset.x / size.width.toFloat()).coerceIn(0f, 1f) * ytTotal
+                                        ytSeekTo(sec)
+                                    }
+                                }
+                                .pointerInput(item.id, ytTotal) {
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { offset ->
+                                            ytDragging = ((offset.x / size.width.toFloat()).coerceIn(0f, 1f) * ytTotal)
+                                            ytShownAt = System.currentTimeMillis()
+                                        },
+                                        onHorizontalDrag = { change, _ ->
+                                            change.consume()
+                                            ytDragging = ((change.position.x / size.width.toFloat()).coerceIn(0f, 1f) * ytTotal)
+                                        },
+                                        onDragEnd = {
+                                            ytDragging?.let { ytSeekTo(it) }
+                                            ytDragging = null
+                                        },
+                                        onDragCancel = { ytDragging = null }
+                                    )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+                                val cy = size.height / 2f
+                                val x = size.width * frac
+                                drawLine(
+                                    color = Color.White.copy(alpha = 0.35f),
+                                    start = Offset(0f, cy),
+                                    end = Offset(size.width, cy),
+                                    strokeWidth = 3.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = Color(0xFFE53935),
+                                    start = Offset(0f, cy),
+                                    end = Offset(x, cy),
+                                    strokeWidth = 3.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                                drawCircle(
+                                    color = Color(0xFFE53935),
+                                    radius = 5.5.dp.toPx(),
+                                    center = Offset(x, cy)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (showQualitySheet) {
+                val ytQuals = listOf("Auto", "1080p", "720p", "480p", "360p", "240p")
+                Dialog(onDismissRequest = { showQualitySheet = false }) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color(0xFF141414))
+                            .padding(vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = "YouTube quality",
+                            style = Type.title.copy(color = Color.White, fontSize = 17.sp),
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+                        )
+                        ytQuals.forEach { q ->
+                            val picked = activeQuality == q
+                            SheetAction(
+                                label = if (q == "Auto") "Auto (recommended)" else q,
+                                hint = if (picked) "Selected" else if (appSettings.dataSaverStreaming && q == appSettings.dataSaverStreamingResolution) "Data Saver cap" else null,
+                                icon = if (picked) L.drawable.lucide_ic_check else L.drawable.lucide_ic_video,
+                                onClick = {
+                                    activeQuality = q
+                                    val code = ytQualCode(q)
+                                    ytWebViewRef.value?.evaluateJavascript("setYtQuality('$code');", null)
+                                    ytShownAt = System.currentTimeMillis()
+                                    showQualitySheet = false
+                                }
+                            )
+                        }
                     }
                 }
             }
