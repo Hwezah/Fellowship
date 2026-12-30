@@ -48,10 +48,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.composables.icons.lucide.R as L
 import com.fellowship.app.R
 import com.fellowship.app.model.MessageItem
+import com.fellowship.app.ui.theme.Ink
 import com.fellowship.app.ui.theme.Type
+import com.fellowship.app.ui.theme.grain
 import kotlinx.coroutines.delay
 import kotlin.math.sin
 
@@ -208,6 +211,19 @@ fun InlineMessagePlayer(
     }
 
     if (youtubeId != null) {
+        var useWebFallback by remember(youtubeId) { mutableStateOf(false) }
+        if (!useWebFallback) {
+            NativeYouTubePlayer(
+                item = item,
+                youtubeId = youtubeId,
+                appSettings = appSettings,
+                modifier = modifier,
+                fullscreen = fullscreen,
+                onExpand = onExpand,
+                onFallbackToWeb = { useWebFallback = true }
+            )
+            return
+        }
         val ytWebViewRef = remember(item.id) { mutableStateOf<WebView?>(null) }
         var ytPlaying by remember(item.id) { mutableStateOf(false) }
         var ytAt by remember(item.id) { mutableFloatStateOf(0f) }
@@ -217,6 +233,7 @@ fun InlineMessagePlayer(
         var ytShownAt by remember(item.id) { mutableLongStateOf(System.currentTimeMillis()) }
         var ytSeekFlash by remember(item.id) { mutableIntStateOf(0) }
         var ytLoading by remember(item.id) { mutableStateOf(true) }
+        var ytHasStarted by remember(item.id) { mutableStateOf(false) }
 
         val ytQualCode: (String) -> String = { q ->
             when (q) {
@@ -295,7 +312,7 @@ fun InlineMessagePlayer(
                             fun onState(state: Int) {
                                 post {
                                     when (state) {
-                                        1 -> { ytPlaying = true; ytLoading = false; ytShownAt = System.currentTimeMillis() }
+                                        1 -> { ytPlaying = true; ytHasStarted = true; ytLoading = false; ytShownAt = System.currentTimeMillis() }
                                         2, 0 -> { ytPlaying = false; ytLoading = false; ytControlsVisible = true }
                                         3 -> { ytLoading = true }
                                     }
@@ -348,7 +365,7 @@ fun InlineMessagePlayer(
                                         if (desiredQual && desiredQual !== 'default') {
                                           try { if (e.target.setPlaybackQualityRange) e.target.setPlaybackQualityRange(desiredQual, desiredQual); e.target.setPlaybackQuality(desiredQual); } catch(_) {}
                                         }
-                                        try { YtBridge.onReady(e.target.getDuration() || 0); } catch(_) {}
+                                        try { YtBridge.onReady(e.target.getDuration() || 0); e.target.playVideo(); } catch(_) {}
                                         setInterval(function() {
                                           try {
                                             if (ytPlayer && ytPlayer.getCurrentTime) {
@@ -385,6 +402,24 @@ fun InlineMessagePlayer(
                 },
                 modifier = Modifier.fillMaxSize()
             )
+
+            // Clean cover before first playback frame: hides YouTube's red play button, title, avatar, share & Watch on YouTube badge
+            if (!ytHasStarted) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                ) {
+                    CloudVideoThumbnail(
+                        videoUrl = item.videoUrl,
+                        fallbackThumbnailRes = item.thumbnailRes,
+                        contentDescription = item.title,
+                        playButtonSize = 58.dp,
+                        cornerRadius = 0.dp,
+                        onClick = { ytTogglePlay() }
+                    )
+                }
+            }
 
             // Full-frame transparent gesture shield: blocks YouTube's built-in chrome & handles our tap/double-tap
             Box(
@@ -443,7 +478,7 @@ fun InlineMessagePlayer(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.32f))
+                        .background(Color.Black.copy(alpha = if (!ytPlaying) 0.72f else 0.28f))
                 ) {
                     // Fullscreen back button (top-left)
                     if (fullscreen) {
@@ -603,33 +638,63 @@ fun InlineMessagePlayer(
 
             if (showQualitySheet) {
                 val ytQuals = listOf("Auto", "1080p", "720p", "480p", "360p", "240p")
-                Dialog(onDismissRequest = { showQualitySheet = false }) {
-                    Column(
+                Dialog(
+                    onDismissRequest = { showQualitySheet = false },
+                    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+                ) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xFF141414))
-                            .padding(vertical = 10.dp)
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.45f))
+                            .pointerInput(Unit) {
+                                detectTapGestures { showQualitySheet = false }
+                            },
+                        contentAlignment = Alignment.BottomCenter
                     ) {
-                        Text(
-                            text = "YouTube quality",
-                            style = Type.title.copy(color = Color.White, fontSize = 17.sp),
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
-                        )
-                        ytQuals.forEach { q ->
-                            val picked = activeQuality == q
-                            SheetAction(
-                                label = if (q == "Auto") "Auto (recommended)" else q,
-                                hint = if (picked) "Selected" else if (appSettings.dataSaverStreaming && q == appSettings.dataSaverStreamingResolution) "Data Saver cap" else null,
-                                icon = if (picked) L.drawable.lucide_ic_check else L.drawable.lucide_ic_video,
-                                onClick = {
-                                    activeQuality = q
-                                    val code = ytQualCode(q)
-                                    ytWebViewRef.value?.evaluateJavascript("setYtQuality('$code');", null)
-                                    ytShownAt = System.currentTimeMillis()
-                                    showQualitySheet = false
-                                }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 120.dp)
+                                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                                .background(Ink.surface)
+                                .grain()
+                                .pointerInput(Unit) { detectTapGestures { } }
+                                .navigationBarsPadding()
+                                .padding(top = 10.dp, bottom = 18.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .width(36.dp)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Ink.text.copy(alpha = 0.22f))
                             )
+                            Spacer(Modifier.height(14.dp))
+                            Text(
+                                text = "YouTube quality",
+                                style = Type.title.copy(color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 6.dp)
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            ytQuals.forEach { q ->
+                                val picked = activeQuality == q
+                                SheetAction(
+                                    label = if (q == "Auto") "Auto (recommended)" else q,
+                                    hint = if (picked) "Selected" else if (appSettings.dataSaverStreaming && q == appSettings.dataSaverStreamingResolution) "Data Saver cap" else null,
+                                    icon = if (picked) L.drawable.lucide_ic_check else L.drawable.lucide_ic_video,
+                                    tint = if (picked) Ink.accent else Ink.text,
+                                    onClick = {
+                                        activeQuality = q
+                                        val code = ytQualCode(q)
+                                        ytWebViewRef.value?.evaluateJavascript("setYtQuality('$code');", null)
+                                        ytShownAt = System.currentTimeMillis()
+                                        showQualitySheet = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }

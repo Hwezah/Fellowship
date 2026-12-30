@@ -252,93 +252,55 @@ fun SettingsScreen(
                     }
                 }
                 SettingsPanel.YOUTUBE -> {
-                    var channelInput by remember { mutableStateOf(YouTubeChannelSync.getSavedChannelInput(context)) }
                     var statusText by remember {
                         mutableStateOf(
-                            YouTubeChannelSync.getSavedChannelTitle(context).let { ch ->
-                                if (ch.isNotBlank()) "Connected to $ch · ${YouTubeChannelSync.loadCachedMessages(context).size} videos synced into Library."
-                                else "Paste your church YouTube channel URL, @handle, or UC... ID to pull videos straight into Library → All messages."
-                            }
+                            "${YouTubeChannelSync.DEFAULT_CHANNEL_TITLE} (${YouTubeChannelSync.DEFAULT_CHANNEL_HANDLE}) · ${YouTubeChannelSync.loadCachedMessages(context).size} videos synced into Library."
                         )
                     }
                     var syncing by remember { mutableStateOf(false) }
 
                     Section(
-                        title = "Sign into YouTube channel",
+                        title = "Church YouTube channel",
                         hint = statusText
                     ) {
-                        Field(
-                            value = channelInput,
-                            onValue = { channelInput = it },
-                            placeholder = "@yourchurch or https://youtube.com/@...",
-                            leading = L.drawable.lucide_ic_link
+                        Text(
+                            text = "Built into Jehovah Ezer and synced automatically whenever you open the app.",
+                            style = Type.meta.copy(color = Ink.faint, fontSize = 12.sp),
+                            modifier = Modifier.padding(bottom = 12.dp)
                         )
-                        Spacer(Modifier.height(12.dp))
-                        val ytConnected = YouTubeChannelSync.getSavedChannelId(context).isNotBlank()
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Tap(
-                                onClick = {
-                                    if (!syncing) {
-                                        syncing = true
-                                        statusText = "Connecting to YouTube & syncing videos…"
-                                        scope.launch {
-                                            val res = YouTubeChannelSync.connectAndSync(context, channelInput)
-                                            syncing = false
-                                            res.onSuccess { list ->
-                                                onYouTubeSynced(list)
-                                                val title = YouTubeChannelSync.getSavedChannelTitle(context)
-                                                statusText = "Connected to $title · ${list.size} videos pulled into Library."
-                                                Toast.makeText(context, "Synced ${list.size} videos", Toast.LENGTH_SHORT).show()
-                                            }.onFailure { err ->
-                                                statusText = err.message ?: "Could not load channel videos."
-                                            }
+                        Tap(
+                            onClick = {
+                                if (!syncing) {
+                                    syncing = true
+                                    statusText = "Syncing ${YouTubeChannelSync.DEFAULT_CHANNEL_HANDLE}…"
+                                    scope.launch {
+                                        val res = YouTubeChannelSync.connectAndSync(context, YouTubeChannelSync.DEFAULT_CHANNEL_HANDLE)
+                                        syncing = false
+                                        res.onSuccess { list ->
+                                            onYouTubeSynced(list)
+                                            statusText = "${YouTubeChannelSync.DEFAULT_CHANNEL_TITLE} (${YouTubeChannelSync.DEFAULT_CHANNEL_HANDLE}) · ${list.size} videos synced into Library."
+                                            Toast.makeText(context, "Synced ${list.size} videos", Toast.LENGTH_SHORT).show()
+                                        }.onFailure { err ->
+                                            statusText = err.message ?: "Could not refresh channel videos right now."
                                         }
                                     }
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .background(Ink.monoSelectedBg)
+                                    .padding(horizontal = 18.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(if (ytConnected) 42.dp else 50.dp)
-                                        .background(Ink.monoSelectedBg)
-                                        .padding(horizontal = 18.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (syncing) "Syncing…" else "Connect & sync",
-                                        style = Type.meta.copy(color = Ink.monoSelectedFg, fontWeight = FontWeight.SemiBold)
-                                    )
-                                }
-                            }
-
-                            if (ytConnected) {
-                                Tap(
-                                    onClick = {
-                                        YouTubeChannelSync.disconnect(context)
-                                        onYouTubeSynced(emptyList())
-                                        channelInput = ""
-                                        statusText = "Disconnected. Local Jehovah Ezer messages remain available."
-                                        Toast.makeText(context, "YouTube channel disconnected", Toast.LENGTH_SHORT).show()
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(42.dp)
-                                            .background(Ink.surface2).grain()
-                                            .padding(horizontal = 16.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("Disconnect", style = Type.meta.copy(color = Ink.danger, fontWeight = FontWeight.SemiBold))
-                                    }
-                                }
+                                Text(
+                                    text = if (syncing) "Syncing…" else "Sync now",
+                                    style = Type.meta.copy(color = Ink.monoSelectedFg, fontWeight = FontWeight.SemiBold)
+                                )
                             }
                         }
                     }

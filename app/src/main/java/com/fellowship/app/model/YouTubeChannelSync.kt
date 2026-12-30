@@ -22,6 +22,8 @@ import java.util.TimeZone
  */
 object YouTubeChannelSync {
     private const val PREFS = "fellowship_youtube_sync"
+    const val DEFAULT_CHANNEL_HANDLE = "@JehovahEzer-Ministries"
+    const val DEFAULT_CHANNEL_TITLE = "Jehovah Ezer Ministries"
     private const val KEY_CHANNEL_INPUT = "channel_input"
     private const val KEY_CHANNEL_ID = "channel_id"
     private const val KEY_CHANNEL_TITLE = "channel_title"
@@ -39,17 +41,17 @@ object YouTubeChannelSync {
         return loadCachedMessages(context)
     }
 
-    fun getSavedChannelInput(context: Context): String =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_CHANNEL_INPUT, "") ?: ""
+    fun getSavedChannelInput(context: Context): String = DEFAULT_CHANNEL_HANDLE
 
     fun getSavedChannelId(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_CHANNEL_ID, "") ?: ""
 
     fun getSavedChannelTitle(context: Context): String =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_CHANNEL_TITLE, "") ?: ""
+        (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_CHANNEL_TITLE, "") ?: "")
+            .ifBlank { DEFAULT_CHANNEL_TITLE }
 
     fun disconnect(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        // @JehovahEzer-Ministries is built-in and cannot be disconnected.
     }
 
     fun loadCachedMessages(context: Context): List<MessageItem> {
@@ -104,9 +106,7 @@ object YouTubeChannelSync {
     }
 
     suspend fun syncIfConnected(context: Context): List<MessageItem> {
-        val savedInput = getSavedChannelInput(context)
-        if (savedInput.isBlank()) return emptyList()
-        return connectAndSync(context, savedInput).getOrElse { loadCachedMessages(context) }
+        return connectAndSync(context, DEFAULT_CHANNEL_HANDLE).getOrElse { loadCachedMessages(context) }
     }
 
     private fun resolveChannelId(input: String): String? {
