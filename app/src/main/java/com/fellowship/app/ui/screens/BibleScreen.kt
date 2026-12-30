@@ -316,15 +316,15 @@ fun BibleScreen(
                                 shape = CircleShape,
                                 modifier = Modifier.size(44.dp)
                             ) {
-                                Column(
+                                Row(
                                     modifier = Modifier.fillMaxSize(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(dotGap, Alignment.CenterVertically)
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(dotGap, Alignment.CenterHorizontally)
                                 ) {
                                     repeat(3) {
                                         Box(
                                             modifier = Modifier
-                                                .size(4.5.dp)
+                                                .size(6.dp)
                                                 .clip(CircleShape)
                                                 .background(if (showVersionSheet) Ink.accent else Ink.text)
                                         )
