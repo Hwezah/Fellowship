@@ -79,6 +79,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var activePanel by remember { mutableStateOf(SettingsPanel.ROOT) }
+    var showDotsMenu by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var signedInEmail by remember { mutableStateOf<String?>(null) }
     var showAuthSheet by remember { mutableStateOf(false) }
@@ -113,7 +114,15 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.width(6.dp))
             }
-            Text(text = activePanel.title, style = Type.hero.copy(fontSize = 34.sp))
+            Text(
+                text = activePanel.title,
+                style = Type.hero.copy(fontSize = 34.sp),
+                modifier = Modifier.weight(1f)
+            )
+            com.fellowship.app.ui.components.ColoredDotsButton(
+                isOpen = showDotsMenu,
+                onClick = { showDotsMenu = !showDotsMenu }
+            )
         }
 
         Spacer(Modifier.height(16.dp))
@@ -1014,6 +1023,35 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(8.dp))
             }
+        }
+    }
+
+    if (showDotsMenu) {
+        BottomSheet(
+            title = activePanel.title,
+            onDismiss = { showDotsMenu = false },
+            contentPadding = 0.dp
+        ) {
+            if (activePanel != SettingsPanel.ROOT) {
+                com.fellowship.app.ui.components.SheetAction(
+                    label = "All Settings",
+                    hint = "Return to main settings list",
+                    icon = L.drawable.lucide_ic_chevron_left,
+                    onClick = {
+                        activePanel = SettingsPanel.ROOT
+                        showDotsMenu = false
+                    }
+                )
+            }
+            com.fellowship.app.ui.components.SheetAction(
+                label = "Close Settings",
+                hint = "Return to Jehovah Ezer",
+                icon = L.drawable.lucide_ic_x,
+                onClick = {
+                    showDotsMenu = false
+                    onClose()
+                }
+            )
         }
     }
 }

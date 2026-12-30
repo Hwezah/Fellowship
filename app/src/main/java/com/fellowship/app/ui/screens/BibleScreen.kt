@@ -1440,9 +1440,7 @@ private fun BookChapterPickerSheet(
                     }
                 }
                 Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                 val rows = (1..currentBook.chapters).chunked(5)
@@ -1517,9 +1515,7 @@ private fun BookChapterPickerSheet(
                     )
                 }
                 Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                 val rows = books.chunked(2)

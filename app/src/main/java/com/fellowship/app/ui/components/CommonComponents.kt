@@ -140,6 +140,47 @@ fun ColoredStripesButton(
     }
 }
 
+
+@Composable
+fun ColoredDotsButton(
+    isOpen: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val rotation by animateFloatAsState(if (isOpen) 90f else 0f, Motion.spatial(), label = "dotsRot")
+    val spread by animateDpAsState(if (isOpen) 7.dp else 5.dp, Motion.spatial(), label = "dotsSpread")
+    val size by animateDpAsState(if (isOpen) 7.5.dp else 6.5.dp, Motion.spatial(), label = "dotsSize")
+
+    val colors = listOf(
+        Color(0xFFFF4B6E), // Coral / Red
+        Color(0xFFFFB800), // Amber / Gold
+        Color(0xFF00C896)  // Emerald / Teal
+    )
+
+    Tap(onClick = onClick, shape = CircleShape, modifier = modifier.size(44.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { rotationZ = rotation },
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(spread),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                colors.forEach { dotColor ->
+                    Box(
+                        modifier = Modifier
+                            .size(size)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun BareInput(
     value: String,

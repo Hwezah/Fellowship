@@ -511,35 +511,6 @@ fun HomeScreen(
                 }
             }
 
-            if (showFeatured) {
-                Spacer(Modifier.height(10.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Ink.surface).grain()
-                        .padding(horizontal = 18.dp, vertical = 20.dp)
-                ) {
-                    Text(
-                        text = "RESOURCES & NOTES",
-                        style = Type.overline.copy(color = Ink.muted)
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Featured this month",
-                        style = Type.display
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Image(
-                        painter = painterResource(id = R.drawable.demo_featured_book),
-                        contentDescription = "Featured devotional",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(150.dp)
-                    )
-                }
-            }
 
             Spacer(Modifier.height(110.dp))
         }
@@ -944,20 +915,22 @@ fun HomeScreen(
                         context.startActivity(Intent.createChooser(intent, "Share devotion"))
                     }
                 )
-                SheetAction(
-                    label = "Delete devotion",
-                    horizontalPadding = 0.dp,
-                    icon = L.drawable.lucide_ic_trash_2,
-                    tint = Ink.danger,
-                    onClick = {
-                        AdminLock.requireAdmin("Enter admin PIN to delete this devotion") {
-                            devotions = devotionStore.delete(dev.id)
-                            if (playingDevotionId == dev.id) playingDevotionId = null
-                            readingDevotion = null
-                            Toast.makeText(context, "Devotion removed", Toast.LENGTH_SHORT).show()
+                if (isAdmin) {
+                    SheetAction(
+                        label = "Delete devotion",
+                        horizontalPadding = 0.dp,
+                        icon = L.drawable.lucide_ic_trash_2,
+                        tint = Ink.danger,
+                        onClick = {
+                            AdminLock.requireAdmin("Enter admin PIN to delete this devotion") {
+                                devotions = devotionStore.delete(dev.id)
+                                if (playingDevotionId == dev.id) playingDevotionId = null
+                                readingDevotion = null
+                                Toast.makeText(context, "Devotion removed", Toast.LENGTH_SHORT).show()
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
         }
     }

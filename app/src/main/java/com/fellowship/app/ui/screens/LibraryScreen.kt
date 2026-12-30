@@ -571,8 +571,8 @@ fun LibraryScreen(
                     )
                     SheetAction(
                         horizontalPadding = 0.dp,
-                        label = "Download offline",
-                        icon = R.drawable.ic_download,
+                        label = "Open menu (download / share / delete)",
+                        icon = L.drawable.lucide_ic_ellipsis_vertical,
                         onClick = {
                             infoMessage = null
                             onDownloadOrShare(msg)
@@ -636,7 +636,7 @@ fun LibraryScreen(
                     label = "Delete file",
                     icon = L.drawable.lucide_ic_trash_2,
                     tint = Ink.danger,
-                    onClick = { AdminLock.requireAdmin("Enter admin PIN to delete this file") { DownloadHelper.deleteFinished(context, f.file); finishedOptions = null } }
+                    onClick = { DownloadHelper.deleteFinished(context, f.file); finishedOptions = null }
                 )
             }
         }

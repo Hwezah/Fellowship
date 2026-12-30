@@ -233,6 +233,7 @@ private fun FellowshipApp(
             when (val res = CloudStorage.uploadFile(context, file, item, kind)) {
                 is CloudUploadResult.Success -> {
                     cloudMessages = listOf(res.item) + cloudMessages.filterNot { it.id == res.item.id }
+                    localUploads = LocalUploadsStore.delete(context, item.id)
                     val msg = if (res.usage.nearCap) {
                         "Uploaded! Warning: ${res.usage.usedLabel} / ${res.usage.maxLabel} used"
                     } else {
@@ -597,7 +598,7 @@ private fun FellowshipApp(
                     actionMessage = null
                 }
             )
-            if (isAdmin && isLocalUpload) {
+            if (isAdmin && (isLocalUpload || isCloudItem)) {
                 SheetAction(
                     label = "Edit details",
                     hint = "Update title, text, or speaker",
@@ -670,6 +671,8 @@ private fun FellowshipApp(
                                     CloudStorage.deleteMessage(context, target.id)
                                         .onSuccess { usage ->
                                             cloudMessages = cloudMessages.filterNot { it.id == target.id }
+                                            localUploads = LocalUploadsStore.delete(context, target.id)
+                                            downloadedIds = DownloadHelper.removeDownloaded(context, target.id)
                                             if (activeMessage?.id == target.id) {
                                                 activeMessage = (cloudMessages + localUploads + youtubeMessages).firstOrNull()
                                             }
@@ -723,10 +726,17 @@ private fun FellowshipApp(
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
                         .background(Ink.accent)
                         .clickable {
+                            val cleanTitle = editTitle.trim().ifBlank { editItem.title }
+                            val cleanDesc = editDesc.trim()
+                            val cleanSpeaker = editSpeaker.trim().ifBlank { editItem.speaker }
                             localUploads = LocalUploadsStore.updateMeta(
-                                context, editItem.id, editTitle, editDesc, editSpeaker
+                                context, editItem.id, cleanTitle, cleanDesc, cleanSpeaker
                             )
-                            val updated = localUploads.firstOrNull { it.id == editItem.id }
+                            cloudMessages = cloudMessages.map { m ->
+                                if (m.id == editItem.id) m.copy(title = cleanTitle, description = cleanDesc, speaker = cleanSpeaker)
+                                else m
+                            }
+                            val updated = (cloudMessages + localUploads).firstOrNull { it.id == editItem.id }
                             if (updated != null && activeMessage?.id == editItem.id) {
                                 activeMessage = updated
                             }
