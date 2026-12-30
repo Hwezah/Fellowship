@@ -44,6 +44,7 @@ import com.fellowship.app.model.MessageItem
 import com.fellowship.app.model.YouTubeNativeExtractor
 import com.fellowship.app.model.YtStream
 import com.fellowship.app.ui.theme.AppSettings
+import com.fellowship.app.ui.theme.SettingsStore
 import com.fellowship.app.ui.theme.Ink
 import com.fellowship.app.ui.theme.Type
 import com.fellowship.app.ui.theme.grain
@@ -60,6 +61,7 @@ private object SharedYtHandover {
     var youtubeId: String? = null
     var positionMs: Long = 0L
     var quality: String? = null
+    var userPickedQuality: Boolean = false
     var streams: List<YtStream>? = null
 }
 
@@ -75,12 +77,17 @@ fun NativeYouTubePlayer(
     onFallbackToWeb: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val liveSettings = remember(youtubeId, fullscreen) { SettingsStore.load(context) }
+    val configuredQuality = if (liveSettings.dataSaverStreaming) liveSettings.dataSaverStreamingResolution
+        else liveSettings.streamingResolution
     var streams by remember(youtubeId) { mutableStateOf<List<YtStream>?>(null) }
-    var activeQuality by remember(item.id) {
-        mutableStateOf(
-            if (appSettings.dataSaverStreaming) appSettings.dataSaverStreamingResolution
-            else appSettings.streamingResolution
-        )
+    var activeQuality by remember(youtubeId) {
+        val handoverQuality = if (
+            SharedYtHandover.youtubeId == youtubeId &&
+            SharedYtHandover.userPickedQuality &&
+            !SharedYtHandover.quality.isNullOrBlank()
+        ) SharedYtHandover.quality else null
+        mutableStateOf(handoverQuality ?: configuredQuality)
     }
     var selectedStream by remember(youtubeId) { mutableStateOf<YtStream?>(null) }
     var playing by remember(youtubeId) { mutableStateOf(true) }
@@ -155,11 +162,22 @@ fun NativeYouTubePlayer(
 
     // Extract streams on background thread (or reuse immediately when switching inline <-> fullscreen)
     LaunchedEffect(youtubeId) {
-        val reused = if (SharedYtHandover.youtubeId == youtubeId) SharedYtHandover.streams else null
-        val resumePos = if (SharedYtHandover.youtubeId == youtubeId) SharedYtHandover.positionMs else 0L
-        if (SharedYtHandover.youtubeId == youtubeId && !SharedYtHandover.quality.isNullOrBlank()) {
-            activeQuality = SharedYtHandover.quality!!
+        val freshSettings = SettingsStore.load(context)
+        val freshConfigured = if (freshSettings.dataSaverStreaming) freshSettings.dataSaverStreamingResolution
+            else freshSettings.streamingResolution
+        val sameVideo = SharedYtHandover.youtubeId == youtubeId
+        if (!sameVideo) {
+            SharedYtHandover.userPickedQuality = false
+            SharedYtHandover.quality = null
         }
+        val reused = if (sameVideo) SharedYtHandover.streams else null
+        val resumePos = if (sameVideo) SharedYtHandover.positionMs else 0L
+        val startQuality = if (sameVideo && SharedYtHandover.userPickedQuality && !SharedYtHandover.quality.isNullOrBlank()) {
+            SharedYtHandover.quality!!
+        } else {
+            freshConfigured
+        }
+        activeQuality = startQuality
         val found = reused ?: runCatching { YouTubeNativeExtractor.extractStreams(youtubeId) }.getOrDefault(emptyList())
         if (found.isEmpty()) {
             onFallbackToWeb()
@@ -167,7 +185,7 @@ fun NativeYouTubePlayer(
             SharedYtHandover.youtubeId = youtubeId
             SharedYtHandover.streams = found
             streams = found
-            val initial = YouTubeNativeExtractor.pickForQuality(found, activeQuality)
+            val initial = YouTubeNativeExtractor.pickForQuality(found, startQuality)
             selectedStream = initial
             if (initial != null) {
                 player.setMediaSource(buildMediaSource(initial))
@@ -188,7 +206,9 @@ fun NativeYouTubePlayer(
                 if (player.duration > 0L) totalMs = player.duration
                 if (SharedYtHandover.youtubeId == youtubeId && atMs > 0L) {
                     SharedYtHandover.positionMs = atMs
-                    SharedYtHandover.quality = activeQuality
+                    if (SharedYtHandover.userPickedQuality) {
+                        SharedYtHandover.quality = activeQuality
+                    }
                 }
             }
             delay(350L)
@@ -329,7 +349,7 @@ fun NativeYouTubePlayer(
             ) {
                 if (fullscreen) {
                     Tap(
-                        onClick = { SharedYtHandover.youtubeId = youtubeId; SharedYtHandover.positionMs = player.currentPosition.coerceAtLeast(0L); SharedYtHandover.quality = activeQuality; SharedYtHandover.streams = streams; onExpand() },
+                        onClick = { SharedYtHandover.youtubeId = youtubeId; SharedYtHandover.positionMs = player.currentPosition.coerceAtLeast(0L); if (SharedYtHandover.userPickedQuality) SharedYtHandover.quality = activeQuality; SharedYtHandover.streams = streams; onExpand() },
                         shape = CircleShape,
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -541,11 +561,14 @@ fun NativeYouTubePlayer(
                             val picked = activeQuality == q
                             SheetAction(
                                 label = if (q == "Auto") "Auto (recommended)" else q,
-                                hint = if (picked) "Selected" else if (appSettings.dataSaverStreaming && q == appSettings.dataSaverStreamingResolution) "Data Saver cap" else null,
+                                hint = if (picked) "Selected" else if (liveSettings.dataSaverStreaming && q == liveSettings.dataSaverStreamingResolution) "Data Saver cap" else null,
                                 icon = if (picked) L.drawable.lucide_ic_check else L.drawable.lucide_ic_video,
                                 tint = if (picked) Ink.accent else Ink.text,
                                 onClick = {
                                     activeQuality = q
+                                    SharedYtHandover.youtubeId = youtubeId
+                                    SharedYtHandover.quality = q
+                                    SharedYtHandover.userPickedQuality = true
                                     val list = streams.orEmpty()
                                     val next = YouTubeNativeExtractor.pickForQuality(list, q)
                                     if (next != null && next != selectedStream) {

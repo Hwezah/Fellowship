@@ -440,7 +440,8 @@ object CloudStorage {
             isLocalDemo = false,
             audience = o.optString("audience", "All"),
             isSeries = o.optBoolean("isSeries", false),
-            seriesName = o.optString("seriesName", "")
+            seriesName = o.optString("seriesName", ""),
+            publishedAtMs = o.optLong("createdAt", 0L)
         )
     }
 

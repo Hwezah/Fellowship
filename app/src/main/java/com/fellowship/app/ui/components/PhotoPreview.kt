@@ -1,6 +1,7 @@
 package com.fellowship.app.ui.components
 
 import android.graphics.Bitmap
+import android.content.Context
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -31,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as L
@@ -38,6 +40,8 @@ import com.fellowship.app.ui.theme.Ink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -62,6 +66,30 @@ private object PhotoMemoryCache {
     fun get(key: String): Bitmap? = cache.get(key)
     fun put(key: String, bmp: Bitmap) {
         cache.put(key, bmp)
+    }
+}
+
+private object PhotoDiskCache {
+    private fun fileFor(context: Context, key: String): File {
+        val dir = File(context.cacheDir, "thumb_cache")
+        if (!dir.exists()) dir.mkdirs()
+        val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
+        val hex = digest.joinToString("") { "%02x".format(it) }
+        return File(dir, "$hex.jpg")
+    }
+
+    fun load(context: Context, key: String): Bitmap? = runCatching {
+        val f = fileFor(context, key)
+        if (f.exists() && f.length() > 0L) BitmapFactory.decodeFile(f.absolutePath) else null
+    }.getOrNull()
+
+    fun save(context: Context, key: String, bmp: Bitmap) {
+        runCatching {
+            val f = fileFor(context, key)
+            FileOutputStream(f).use { out ->
+                bmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            }
+        }
     }
 }
 
@@ -178,6 +206,7 @@ fun CloudVideoThumbnail(
         return
     }
 
+    val context = LocalContext.current
     val rawKey = videoUrl?.trim().orEmpty()
     val cacheKey = if (rawKey.isNotEmpty()) "vid:$rawKey" else ""
     var bitmap by remember(cacheKey) { mutableStateOf(if (cacheKey.isNotEmpty()) PhotoMemoryCache.get(cacheKey) else null) }
@@ -185,6 +214,9 @@ fun CloudVideoThumbnail(
     LaunchedEffect(cacheKey) {
         if (cacheKey.isEmpty() || bitmap != null) return@LaunchedEffect
         val frame = withContext(Dispatchers.IO) {
+            // 1. Check persistent disk cache first so cold starts / updates / clear recents render instantly
+            PhotoDiskCache.load(context, cacheKey)?.let { return@withContext it }
+            // 2. Otherwise extract real frame and persist it to disk
             val retriever = MediaMetadataRetriever()
             try {
                 when {
@@ -201,8 +233,12 @@ fun CloudVideoThumbnail(
                         retriever.setDataSource(rawKey)
                     }
                 }
-                retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                val extracted = retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                     ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                if (extracted != null) {
+                    PhotoDiskCache.save(context, cacheKey, extracted)
+                }
+                extracted
             } catch (_: Throwable) {
                 null
             } finally {
@@ -230,18 +266,46 @@ fun CloudVideoThumbnail(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-            Box(
-                modifier = Modifier
-                    .size(playButtonSize)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Lc(
-                    icon = L.drawable.lucide_ic_play,
-                    tint = Color.White,
-                    size = playButtonSize * 0.48f
-                )
+            if (playButtonSize > 0.dp) {
+                Box(
+                    modifier = Modifier
+                        .size(playButtonSize)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Lc(
+                        icon = L.drawable.lucide_ic_play,
+                        tint = Color.White,
+                        size = playButtonSize * 0.48f
+                    )
+                }
+            }
+        }
+    } else if (rawKey.isNotEmpty()) {
+        // Neutral dark placeholder while loading/extracting an R2 or local video cover (avoids blue fallback flash)
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(cornerRadius))
+                .background(Color(0xFF141414))
+                .clickable { onClick() },
+            contentAlignment = Alignment.Center
+        ) {
+            if (playButtonSize > 0.dp) {
+                Box(
+                    modifier = Modifier
+                        .size(playButtonSize)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Lc(
+                        icon = L.drawable.lucide_ic_play,
+                        tint = Color.White,
+                        size = playButtonSize * 0.48f
+                    )
+                }
             }
         }
     } else {

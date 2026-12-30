@@ -167,8 +167,8 @@ fun InlineMessagePlayer(
     var seekFlash by remember(item.id) { mutableIntStateOf(0) }
     var mediaPlayer by remember(item.id) { mutableStateOf<MediaPlayer?>(null) }
     var videoAspect by remember(item.id) { mutableFloatStateOf(16f / 9f) }
-    val appSettings = remember(context) { SettingsStore.load(context) }
-    var activeQuality by remember(item.id) {
+    val appSettings = remember(item.id, youtubeId, fullscreen) { SettingsStore.load(context) }
+    var activeQuality by remember(item.id, youtubeId, appSettings.dataSaverStreaming, appSettings.dataSaverStreamingResolution, appSettings.streamingResolution) {
         mutableStateOf(if (appSettings.dataSaverStreaming) appSettings.dataSaverStreamingResolution else appSettings.streamingResolution)
     }
     var showQualitySheet by remember(item.id) { mutableStateOf(false) }

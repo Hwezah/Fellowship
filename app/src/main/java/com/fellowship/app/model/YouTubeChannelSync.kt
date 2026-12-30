@@ -7,6 +7,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.xmlpull.v1.XmlPullParser
 import java.io.StringReader
 import java.net.HttpURLConnection
@@ -96,12 +99,26 @@ object YouTubeChannelSync {
                 ?: error("Could not resolve channel ID. Try pasting the full YouTube channel URL or UC... ID.")
 
             val feedUrl = "https://www.youtube.com/feeds/videos.xml?channel_id=$channelId"
-            val xml = httpGet(feedUrl)
-            val (channelTitle, items) = parseAtomFeed(xml)
+            val rssResult = runCatching {
+                val xml = httpGet(feedUrl)
+                parseAtomFeed(xml)
+            }.getOrNull()
+            val rssTitle = rssResult?.first ?: DEFAULT_CHANNEL_TITLE
+            val rssItems = rssResult?.second ?: emptyList()
+
+            val allItems = runCatching {
+                fetchAllChannelVideosViaUploadsPlaylist(channelId, rssTitle, rssItems)
+            }.getOrDefault(rssItems).ifEmpty { rssItems }
+
+            if (allItems.isEmpty()) error("No videos found for $cleaned.")
+
+            val sortedAll = allItems
+                .distinctBy { it.id }
+                .sortedByDescending { it.publishedAtMs }
 
             val hidden = getHiddenIds(context)
-            saveCache(context, cleaned, channelId, channelTitle, items)
-            items.filterNot { hidden.contains(it.id) }
+            saveCache(context, cleaned, channelId, rssTitle, sortedAll)
+            sortedAll.filterNot { hidden.contains(it.id) }
         }
     }
 
@@ -207,6 +224,96 @@ object YouTubeChannelSync {
         return feedTitle to items
     }
 
+
+
+    /**
+     * Fetches the channel's complete public uploads catalogue via YouTube's automatic `UU...`
+     * uploads playlist (replaces leading `UC` with `UU`), bypassing the 15-video RSS feed cap.
+     * Keeps exact RSS timestamps/descriptions for the newest 15 videos and places older uploads
+     * strictly below them in exact YouTube newest-first order.
+     */
+    private fun fetchAllChannelVideosViaUploadsPlaylist(
+        channelId: String,
+        feedTitle: String,
+        rssItems: List<MessageItem>
+    ): List<MessageItem> {
+        if (!channelId.startsWith("UC") || channelId.length < 4) return rssItems
+        YouTubeNativeExtractor.init()
+        val uploadsPlaylistId = "UU" + channelId.substring(2)
+        val uploadsUrl = "https://www.youtube.com/playlist?list=$uploadsPlaylistId"
+        val service = NewPipe.getServiceByUrl(uploadsUrl)
+        val rssById = rssItems.associateBy { it.id }.toMutableMap()
+        val oldestRssMs = rssItems.mapNotNull { it.publishedAtMs.takeIf { ts -> ts > 0L } }
+            .minOrNull() ?: System.currentTimeMillis()
+
+        val idRegex = Regex("(?:v=|shorts/|youtu\\.be/|embed/)([a-zA-Z0-9_-]{11})")
+        val ordered = ArrayList<MessageItem>(rssItems.size + 64)
+        val seenIds = HashSet<String>()
+        var olderIndex = 0
+
+        fun absorb(pageItems: List<StreamInfoItem>) {
+            for (entry in pageItems) {
+                val url = entry.url ?: continue
+                val vidId = idRegex.find(url)?.groupValues?.getOrNull(1) ?: continue
+                val msgId = "yt_$vidId"
+                if (!seenIds.add(msgId)) continue
+
+                val durLabel = formatDurationSec(entry.duration)
+                val existing = rssById[msgId]
+                if (existing != null) {
+                    val upgraded = if (existing.duration == "YouTube" && durLabel != null) {
+                        existing.copy(duration = durLabel)
+                    } else existing
+                    ordered.add(upgraded)
+                } else {
+                    val title = entry.name?.trim().orEmpty()
+                    if (title.isEmpty()) continue
+                    val speaker = entry.uploaderName?.trim().orEmpty().ifBlank { feedTitle }
+                    val textualDate = entry.textualUploadDate?.trim().orEmpty()
+                    ordered.add(
+                        MessageItem(
+                            id = msgId,
+                            title = title,
+                            speaker = speaker,
+                            date = textualDate,
+                            duration = durLabel ?: "YouTube",
+                            thumbnailRes = R.drawable.demo_thumb_1,
+                            description = "Published on $feedTitle",
+                            videoUrl = "https://www.youtube.com/watch?v=$vidId",
+                            isLocalDemo = false,
+                            publishedAtMs = (oldestRssMs - (olderIndex + 1) * 60_000L).coerceAtLeast(1L)
+                        )
+                    )
+                    olderIndex++
+                }
+            }
+        }
+
+        val info = PlaylistInfo.getInfo(uploadsUrl)
+        absorb(info.relatedItems)
+        var nextPage = if (info.hasNextPage()) info.nextPage else null
+        var pagesFetched = 1
+        while (nextPage != null && pagesFetched < 12) {
+            val page = runCatching { PlaylistInfo.getMoreItems(service, uploadsUrl, nextPage) }.getOrNull() ?: break
+            absorb(page.items)
+            nextPage = if (page.hasNextPage()) page.nextPage else null
+            pagesFetched++
+        }
+
+        // Include any RSS entry that might not have appeared in the playlist page response
+        for (item in rssItems) {
+            if (seenIds.add(item.id)) ordered.add(item)
+        }
+        return ordered
+    }
+
+    private fun formatDurationSec(seconds: Long): String? {
+        if (seconds <= 0L) return null
+        val h = seconds / 3600L
+        val m = (seconds % 3600L) / 60L
+        val s = seconds % 60L
+        return if (h > 0L) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+    }
 
     private fun parseIsoMs(iso: String): Long {
         if (iso.isBlank()) return 0L
