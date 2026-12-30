@@ -2,7 +2,9 @@ package com.fellowship.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -11,10 +13,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.R as L
+import com.fellowship.app.model.AudienceGroups
 import com.fellowship.app.ui.components.BottomSheet
 import com.fellowship.app.ui.components.Field
 import com.fellowship.app.ui.components.SheetAction
+import com.fellowship.app.ui.components.Tap
 import com.fellowship.app.ui.theme.*
 
 @Composable
@@ -27,9 +32,15 @@ fun UploadSheet(
     onPickVideoOrAudio: () -> Unit,
     onPickPhoto: () -> Unit,
     onPickDocument: () -> Unit,
-    onConnectYouTubeAccount: (String) -> Unit
+    onConnectYouTubeAccount: (String) -> Unit,
+    onSetUploadMeta: (audience: String, isSeries: Boolean, seriesName: String) -> Unit = { _, _, _ -> }
 ) {
     var showYouTubeConnect by remember { mutableStateOf(false) }
+    var audience by remember { mutableStateOf("All") }
+    var isSeries by remember { mutableStateOf(false) }
+    var seriesName by remember { mutableStateOf("") }
+
+    fun commitMeta() = onSetUploadMeta(audience, isSeries, seriesName)
 
     if (showYouTubeConnect) {
         var accountInput by remember { mutableStateOf(youtubeAccountEmail ?: "") }
@@ -52,6 +63,7 @@ fun UploadSheet(
                     onSubmit = {
                         val cleaned = accountInput.trim()
                         if (cleaned.isNotEmpty()) {
+                            commitMeta()
                             onConnectYouTubeAccount(cleaned)
                             onDismiss()
                         }
@@ -65,6 +77,7 @@ fun UploadSheet(
                         .clip(RoundedCornerShape(10.dp))
                         .background(Ink.accent)
                         .clickable {
+                            commitMeta()
                             val cleaned = accountInput.trim()
                             if (cleaned.isNotEmpty()) {
                                 onConnectYouTubeAccount(cleaned)
@@ -87,6 +100,82 @@ fun UploadSheet(
             onDismiss = onDismiss,
             contentPadding = 0.dp
         ) {
+            // Audience & Series selector applied to the next upload/recording/import
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "AUDIENCE & FORMAT",
+                    style = Type.overline.copy(color = Ink.accent, fontSize = 11.sp)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AudienceGroups.all.forEach { group ->
+                        val active = audience == group
+                        Tap(
+                            onClick = { audience = group },
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .background(if (active) Ink.monoSelectedBg else Ink.text.copy(alpha = 0.08f))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = group,
+                                    style = Type.meta.copy(
+                                        color = if (active) Ink.monoSelectedFg else Ink.text,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 12.5.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(false to "One-time", true to "Series").forEach { (flag, label) ->
+                        val active = isSeries == flag
+                        Tap(
+                            onClick = { isSeries = flag },
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .background(if (active) Ink.accent else Ink.text.copy(alpha = 0.08f))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = Type.meta.copy(
+                                        color = if (active) Ink.onAccent else Ink.text,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 12.5.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+                if (isSeries) {
+                    Field(
+                        value = seriesName,
+                        onValue = { seriesName = it },
+                        placeholder = "Series name (e.g. Faith Foundations)"
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+            }
+
             SheetAction(
                 label = "Prep",
                 hint = "Sermon notes, highlights, PDF editing, convert & share",
@@ -102,6 +191,7 @@ fun UploadSheet(
                 hint = "Publish a daily text or video encouragement",
                 icon = L.drawable.lucide_ic_bookmark,
                 onClick = {
+                    commitMeta()
                     onDismiss()
                     onAddDevotion()
                 }
@@ -111,6 +201,7 @@ fun UploadSheet(
                 hint = "Capture a live message with your camera",
                 icon = L.drawable.lucide_ic_video,
                 onClick = {
+                    commitMeta()
                     onDismiss()
                     onRecordVideo()
                 }
@@ -120,6 +211,7 @@ fun UploadSheet(
                 hint = "Choose a sermon recording or song from your phone",
                 icon = L.drawable.lucide_ic_film,
                 onClick = {
+                    commitMeta()
                     onDismiss()
                     onPickVideoOrAudio()
                 }
@@ -129,13 +221,17 @@ fun UploadSheet(
                 hint = if (youtubeAccountEmail.isNullOrBlank()) "Paste a video link or connect a church channel" else "Connected: $youtubeAccountEmail",
                 icon = L.drawable.lucide_ic_upload,
                 tint = Ink.accent,
-                onClick = { showYouTubeConnect = true }
+                onClick = {
+                    commitMeta()
+                    showYouTubeConnect = true
+                }
             )
             SheetAction(
                 label = "Upload photo",
                 hint = "Share fellowship photos, flyers, or announcements",
                 icon = L.drawable.lucide_ic_image,
                 onClick = {
+                    commitMeta()
                     onDismiss()
                     onPickPhoto()
                 }
@@ -145,6 +241,7 @@ fun UploadSheet(
                 hint = "Share PDFs, study guides, or sermon outlines",
                 icon = L.drawable.lucide_ic_file_text,
                 onClick = {
+                    commitMeta()
                     onDismiss()
                     onPickDocument()
                 }

@@ -44,7 +44,10 @@ object LocalUploadsStore {
                         thumbnailRes = thumb,
                         description = o.optString("description", ""),
                         videoUrl = url,
-                        isLocalDemo = false
+                        isLocalDemo = false,
+                        audience = o.optString("audience", "All"),
+                        isSeries = o.optBoolean("isSeries", false),
+                        seriesName = o.optString("seriesName", "")
                     )
                 )
             }
@@ -56,7 +59,10 @@ object LocalUploadsStore {
         context: Context,
         uri: Uri,
         kindLabel: String,
-        fallbackExt: String
+        fallbackExt: String,
+        audience: String = "All",
+        isSeries: Boolean = false,
+        seriesName: String = ""
     ): List<MessageItem> {
         val displayName = resolveDisplayName(context, uri) ?: "$kindLabel ${todayLabel()}"
         val cleanTitle = displayName.substringBeforeLast(".").ifBlank { displayName }
@@ -84,12 +90,21 @@ object LocalUploadsStore {
             },
             description = "Added directly to Jehovah Ezer ($displayName).",
             videoUrl = if (destFile.exists() && destFile.length() > 0L) Uri.fromFile(destFile).toString() else uri.toString(),
-            isLocalDemo = false
+            isLocalDemo = false,
+            audience = audience.ifBlank { "All" },
+            isSeries = isSeries,
+            seriesName = if (isSeries) seriesName.trim() else ""
         )
         return prependAndSave(context, item)
     }
 
-    fun addRecordedFile(context: Context, file: File): List<MessageItem> {
+    fun addRecordedFile(
+        context: Context,
+        file: File,
+        audience: String = "All",
+        isSeries: Boolean = false,
+        seriesName: String = ""
+    ): List<MessageItem> {
         val id = "rec_${UUID.randomUUID().toString().take(8)}"
         val dest = File(uploadsDir(context), "${id}.mp4")
         runCatching { file.copyTo(dest, overwrite = true) }
@@ -104,7 +119,10 @@ object LocalUploadsStore {
             thumbnailRes = R.drawable.demo_thumb_1,
             description = "Recorded directly in the Jehovah Ezer app.",
             videoUrl = Uri.fromFile(target).toString(),
-            isLocalDemo = false
+            isLocalDemo = false,
+            audience = audience.ifBlank { "All" },
+            isSeries = isSeries,
+            seriesName = if (isSeries) seriesName.trim() else ""
         )
         return prependAndSave(context, item)
     }
@@ -123,6 +141,9 @@ object LocalUploadsStore {
                     put("thumbRes", m.thumbnailRes)
                     put("description", m.description)
                     put("videoUrl", m.videoUrl.orEmpty())
+                    put("audience", m.audience)
+                    put("isSeries", m.isSeries)
+                    put("seriesName", m.seriesName)
                 }
             )
         }

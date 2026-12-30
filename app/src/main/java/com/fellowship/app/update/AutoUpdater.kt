@@ -50,6 +50,7 @@ object AutoUpdater {
     val downloadProgress: StateFlow<Float> = _downloadProgress.asStateFlow()
 
     private var activeDownloadId: Long = -1L
+    private var activeBuildNumber: Int = 0
 
     private fun parseBuildNumber(name: String): Int {
         val m = Regex("Build #(\\d+)").find(name)
@@ -67,8 +68,20 @@ object AutoUpdater {
         context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
     }.getOrDefault(0L)
 
-    private fun updateFile(context: Context): File =
-        File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), UPDATE_FILE_NAME)
+    private fun downloadsDir(context: Context): File? =
+        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+
+    private fun updateFile(context: Context, buildNumber: Int = activeBuildNumber): File =
+        File(downloadsDir(context), if (buildNumber > 0) "fellowship-update-b$buildNumber.apk" else UPDATE_FILE_NAME)
+
+    private fun cleanOldApks(context: Context, keepBuild: Int) {
+        val keepName = if (keepBuild > 0) "fellowship-update-b$keepBuild.apk" else null
+        downloadsDir(context)?.listFiles()?.forEach { f ->
+            if (f.name.startsWith("fellowship-update") && f.name.endsWith(".apk") && f.name != keepName) {
+                runCatching { f.delete() }
+            }
+        }
+    }
 
     suspend fun checkForUpdate(context: Context): UpdateInfo? = withContext(Dispatchers.IO) {
         try {
@@ -114,12 +127,13 @@ object AutoUpdater {
                 else -> false
             }
 
-            val cachedApk = updateFile(context)
+            activeBuildNumber = buildNum
+            cleanOldApks(context, keepBuild = if (isNewer) buildNum else -1)
+            val cachedApk = updateFile(context, buildNum)
             if (isNewer && cachedApk.exists() && cachedApk.length() > 100_000L) {
                 _isReadyToInstall.value = true
-            } else if (!isNewer) {
+            } else {
                 _isReadyToInstall.value = false
-                if (cachedApk.exists()) cachedApk.delete()
             }
 
             UpdateInfo(
@@ -137,7 +151,10 @@ object AutoUpdater {
 
     fun downloadAndPromptInstall(context: Context, info: UpdateInfo): Long {
         if (_isDownloading.value) return -1L
-        val outFile = updateFile(context)
+        activeBuildNumber = info.buildNumber
+        cleanOldApks(context, keepBuild = -1)
+        val fileName = if (info.buildNumber > 0) "fellowship-update-b${info.buildNumber}.apk" else UPDATE_FILE_NAME
+        val outFile = File(downloadsDir(context), fileName)
         if (outFile.exists()) outFile.delete()
         _isReadyToInstall.value = false
         _downloadProgress.value = 0f
@@ -147,7 +164,7 @@ object AutoUpdater {
             .setTitle("Jehovah Ezer Update")
             .setDescription(info.releaseName)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, UPDATE_FILE_NAME)
+            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
 
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val id = dm.enqueue(request)
@@ -191,7 +208,8 @@ object AutoUpdater {
         _isDownloading.value = false
         _downloadProgress.value = 1f
         activeDownloadId = -1L
-        if (updateFile(context).let { it.exists() && it.length() > 100_000L }) {
+        val targetBuild = info?.buildNumber ?: activeBuildNumber
+        if (updateFile(context, targetBuild).let { it.exists() && it.length() > 100_000L }) {
             _isReadyToInstall.value = true
             info?.let { markUpdatePrompted(context, it) }
             launchInstallerIfPresent(context)
@@ -207,7 +225,7 @@ object AutoUpdater {
     }
 
     fun launchInstallerIfPresent(context: Context) {
-        val apkFile = updateFile(context)
+        val apkFile = updateFile(context, activeBuildNumber)
         if (!apkFile.exists()) return
         runCatching {
             val uri = FileProvider.getUriForFile(

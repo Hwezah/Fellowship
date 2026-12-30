@@ -3,7 +3,9 @@ package com.fellowship.app.ui.screens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -27,6 +29,7 @@ import com.fellowship.app.downloads.DownloadHelper
 import com.fellowship.app.downloads.FinishedDownload
 import com.fellowship.app.downloads.formatBytes
 import com.fellowship.app.model.AdminLock
+import com.fellowship.app.model.AudienceGroups
 import com.fellowship.app.model.MessageItem
 import com.fellowship.app.ui.components.BarChoices
 import com.fellowship.app.ui.components.BottomSheet
@@ -51,6 +54,7 @@ fun LibraryScreen(
 ) {
     val context = LocalContext.current
     var tabIndex by remember { mutableIntStateOf(0) } // 0 = All, 1 = Saved, 2 = Downloads
+    var groupFilter by remember { mutableStateOf("All") } // All, Men, Women, Marrieds, Youth, Children, Series
     val activeDownloads by DownloadHelper.active.collectAsState()
     val finishedDownloads by DownloadHelper.finished.collectAsState()
     var activeOptions by remember { mutableStateOf<ActiveDownload?>(null) }
@@ -75,8 +79,13 @@ fun LibraryScreen(
         }
     }
 
-    val shown = remember(messages, downloadedIds, tabIndex) {
-        if (tabIndex == 1) messages.filter { downloadedIds.contains(it.id) } else messages
+    val shown = remember(messages, downloadedIds, tabIndex, groupFilter) {
+        val baseList = if (tabIndex == 1) messages.filter { downloadedIds.contains(it.id) } else messages
+        when (groupFilter) {
+            "All" -> baseList
+            "Series" -> baseList.filter { it.isSeries }
+            else -> baseList.filter { it.audience.equals(groupFilter, ignoreCase = true) }
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -106,7 +115,40 @@ fun LibraryScreen(
                     selectedIndex = tabIndex,
                     onPick = { tabIndex = it }
                 )
-                Spacer(Modifier.height(18.dp))
+                if (tabIndex != 2) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        (AudienceGroups.all + "Series").forEach { chip ->
+                            val active = groupFilter == chip
+                            Tap(
+                                onClick = { groupFilter = chip },
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .background(if (active) Ink.monoSelectedBg else Ink.text.copy(alpha = 0.08f))
+                                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = chip,
+                                        style = Type.meta.copy(
+                                            color = if (active) Ink.monoSelectedFg else Ink.text,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 13.sp
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
             }
 
             if (tabIndex == 2) {
@@ -316,7 +358,7 @@ fun LibraryScreen(
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "$shortDate  |  ${item.duration}",
+                                    text = buildString { append("$shortDate  |  ${item.duration}"); if (item.audience != "All") append("  ·  ${item.audience}"); if (item.isSeries) append(if (item.seriesName.isNotBlank()) "  ·  Series: ${item.seriesName}" else "  ·  Series") },
                                     style = Type.meta.copy(
                                         color = Ink.muted,
                                         fontSize = 13.sp
@@ -413,7 +455,7 @@ fun LibraryScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "$shortDate  |  ${item.duration}",
+                                        text = buildString { append("$shortDate  |  ${item.duration}"); if (item.audience != "All") append("  ·  ${item.audience}"); if (item.isSeries) append(if (item.seriesName.isNotBlank()) "  ·  Series: ${item.seriesName}" else "  ·  Series") },
                                         style = Type.meta.copy(
                                             color = Ink.muted,
                                             fontSize = 12.sp
@@ -477,7 +519,7 @@ fun LibraryScreen(
             BottomSheet(title = msg.title, onDismiss = { infoMessage = null }) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "${msg.speaker} · ${msg.date} · ${msg.duration}",
+                        text = "${msg.speaker} · ${msg.date} · ${msg.duration}" + (if (msg.audience != "All") " · ${msg.audience}" else "") + (if (msg.isSeries) (if (msg.seriesName.isNotBlank()) " · Series: ${msg.seriesName}" else " · Series") else ""),
                         style = Type.meta.copy(color = Ink.muted)
                     )
                     Text(
