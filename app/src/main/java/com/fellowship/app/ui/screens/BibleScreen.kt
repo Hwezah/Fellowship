@@ -304,29 +304,30 @@ fun BibleScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             val dotGap by animateDpAsState(
-                                targetValue = if (showVersionSheet) 8.dp else 4.dp,
+                                targetValue = if (showVersionSheet) 10.dp else 6.dp,
                                 animationSpec = spring(
                                     dampingRatio = Spring.DampingRatioMediumBouncy,
                                     stiffness = Spring.StiffnessMediumLow
                                 ),
                                 label = "bibleDotsGap"
                             )
+                            val dotColors = listOf(Color(0xFFEF4444), Color(0xFFF59E0B), Color(0xFF10B981))
                             Tap(
                                 onClick = { showVersionSheet = true },
                                 shape = CircleShape,
-                                modifier = Modifier.size(44.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxSize(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(dotGap, Alignment.CenterHorizontally)
                                 ) {
-                                    repeat(3) {
+                                    dotColors.forEach { dotColor ->
                                         Box(
                                             modifier = Modifier
                                                 .size(6.dp)
                                                 .clip(CircleShape)
-                                                .background(if (showVersionSheet) Ink.accent else Ink.text)
+                                                .background(dotColor)
                                         )
                                     }
                                 }
@@ -936,29 +937,23 @@ fun BibleScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(if (active) Ink.accent.copy(alpha = 0.08f) else Color.Transparent)
-                                .padding(horizontal = 12.dp, vertical = 14.dp),
+                                .padding(horizontal = 4.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(
-                                modifier = Modifier.size(24.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (active) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .clip(CircleShape)
-                                            .background(Ink.accent.copy(alpha = 0.16f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Lc(
-                                            icon = L.drawable.lucide_ic_check,
-                                            tint = Ink.accent,
-                                            size = 15.dp
-                                        )
-                                    }
+                            if (active) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(Ink.accent.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Lc(
+                                        icon = L.drawable.lucide_ic_check,
+                                        tint = Ink.accent,
+                                        size = 15.dp
+                                    )
                                 }
                             }
                             Text(
