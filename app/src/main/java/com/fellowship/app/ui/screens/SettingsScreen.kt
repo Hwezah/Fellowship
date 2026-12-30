@@ -1094,7 +1094,7 @@ private fun EntryGroupCard(
                     Spacer(Modifier.height(2.dp))
                     Text(text = item.subtitle, style = Type.meta.copy(color = Ink.faint))
                 }
-                Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.muted, size = 23.dp)
+                Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.muted, size = 28.dp)
             }
             if (idx < items.lastIndex) {
                 HorizontalDivider(

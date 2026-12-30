@@ -55,6 +55,7 @@ object CloudStorage {
     private const val KEY_TOKEN = "upload_token"
     private const val KEY_CACHE = "cached_messages_json"
     private const val KEY_USAGE = "cached_usage_json"
+    private const val KEY_OVERRIDES = "cached_meta_overrides_json"
     const val DEFAULT_WORKER_URL = "https://jehovah-ezer-cloud.jehovahezer2026.workers.dev"
 
     fun getWorkerUrl(context: Context): String =
@@ -132,11 +133,9 @@ object CloudStorage {
             if (code !in 200..299) error("Sync failed ($code)")
             val root = JSONObject(body)
             val arr = root.optJSONArray("items") ?: JSONArray()
-            val items = parseMessages(arr)
+            val items = applyOverrides(context, parseMessages(arr))
             root.optJSONObject("usage")?.let { saveUsage(context, parseUsage(it)) }
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putString(KEY_CACHE, arr.toString())
-                .apply()
+            saveMessagesCache(context, items)
             items
         }
     }
@@ -237,6 +236,97 @@ object CloudStorage {
         }
     }
 
+    private fun applyOverrides(context: Context, items: List<MessageItem>): List<MessageItem> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_OVERRIDES, null) ?: return items
+        return runCatching {
+            val map = JSONObject(raw)
+            items.map { item ->
+                val o = map.optJSONObject(item.id) ?: return@map item
+                item.copy(
+                    title = o.optString("title", item.title),
+                    description = o.optString("description", item.description),
+                    speaker = o.optString("speaker", item.speaker)
+                )
+            }
+        }.getOrDefault(items)
+    }
+
+    private fun saveOverride(context: Context, id: String, title: String, description: String, speaker: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val map = runCatching { JSONObject(prefs.getString(KEY_OVERRIDES, "{}") ?: "{}") }.getOrDefault(JSONObject())
+        map.put(id, JSONObject().apply {
+            put("title", title)
+            put("description", description)
+            put("speaker", speaker)
+        })
+        prefs.edit().putString(KEY_OVERRIDES, map.toString()).apply()
+    }
+
+    private fun clearOverride(context: Context, id: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_OVERRIDES, null) ?: return
+        runCatching {
+            val map = JSONObject(raw)
+            if (map.has(id)) {
+                map.remove(id)
+                prefs.edit().putString(KEY_OVERRIDES, map.toString()).apply()
+            }
+        }
+    }
+
+    /** Updates cached cloud message immediately and persists an override across app restarts. */
+    fun updateCachedMessageMeta(
+        context: Context,
+        id: String,
+        title: String,
+        description: String,
+        speaker: String
+    ): List<MessageItem> {
+        saveOverride(context, id, title, description, speaker)
+        val updated = loadCachedMessages(context).map { m ->
+            if (m.id == id) m.copy(title = title, description = description, speaker = speaker) else m
+        }
+        saveMessagesCache(context, updated)
+        return updated
+    }
+
+    /** Syncs edited metadata over the air to Cloudflare D1 via PATCH /messages/:id. */
+    suspend fun updateMessageMetaRemote(
+        context: Context,
+        id: String,
+        title: String,
+        description: String,
+        speaker: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val base = getWorkerUrl(context)
+        val token = getUploadToken(context)
+        if (!base.startsWith("https://") || token.isEmpty()) {
+            return@withContext Result.failure(IllegalStateException("Saved locally — set Admin Upload Token in Settings to sync over the air"))
+        }
+        runCatching {
+            val payload = JSONObject().apply {
+                put("title", title)
+                put("description", description)
+                put("speaker", speaker)
+            }.toString()
+            val conn = (URL("$base/messages/$id").openConnection() as HttpURLConnection).apply {
+                requestMethod = "PATCH"
+                doOutput = true
+                connectTimeout = 10_000
+                readTimeout = 15_000
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Content-Type", "application/json")
+            }
+            conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val err = if (code !in 200..299) readStream(conn.errorStream) else ""
+            conn.disconnect()
+            if (code !in 200..299) error("Cloud sync failed ($code)${if (err.isNotBlank()) ": $err" else ""}")
+            clearOverride(context, id)
+        }
+    }
+
     suspend fun deleteMessage(context: Context, id: String): Result<CloudUsage> = withContext(Dispatchers.IO) {
         val base = getWorkerUrl(context)
         val token = getUploadToken(context)
@@ -257,6 +347,7 @@ object CloudStorage {
             val root = JSONObject(body)
             val usage = root.optJSONObject("usage")?.let(::parseUsage) ?: CloudUsage()
             saveUsage(context, usage)
+            clearOverride(context, id)
             val remaining = loadCachedMessages(context).filterNot { it.id == id }
             saveMessagesCache(context, remaining)
             usage

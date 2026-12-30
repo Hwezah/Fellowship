@@ -343,8 +343,7 @@ fun LibraryScreen(
                                     playButtonSize = 58.dp,
                                     cornerRadius = 10.dp,
                                     onClick = {
-                                        activeInlineIds.clear()
-                                        activeInlineIds[item.id] = true
+                                        onOpenMessage(item)
                                     }
                                 )
                             }
@@ -531,8 +530,7 @@ fun LibraryScreen(
                         onClick = {
                             infoMessage = null
                             if (largeCards) {
-                                activeInlineIds.clear()
-                                activeInlineIds[msg.id] = true
+                                onOpenMessage(msg)
                             } else {
                                 onOpenMessage(msg)
                             }

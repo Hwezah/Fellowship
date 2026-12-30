@@ -234,7 +234,7 @@ fun PrepScreen(
                                 modifier = Modifier.size(42.dp).background(Ink.surface2).grain(),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 24.dp)
+                                Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 28.dp)
                             }
                         }
                         Text(
@@ -616,7 +616,7 @@ private fun PrepNoteEditorView(
                     modifier = Modifier.size(40.dp).background(Ink.surface2).grain(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 22.dp)
+                    Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 28.dp)
                 }
             }
             Text(
@@ -850,7 +850,7 @@ private fun PdfAnnotatorView(
         ) {
             Tap(onClick = onBack, shape = CircleShape) {
                 Box(modifier = Modifier.size(40.dp).background(Ink.surface2).grain(), contentAlignment = Alignment.Center) {
-                    Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 22.dp)
+                    Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 28.dp)
                 }
             }
             Column(modifier = Modifier.weight(1f)) {

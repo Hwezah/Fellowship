@@ -742,9 +742,20 @@ private fun FellowshipApp(
                             localUploads = LocalUploadsStore.updateMeta(
                                 context, editItem.id, cleanTitle, cleanDesc, cleanSpeaker
                             )
-                            cloudMessages = cloudMessages.map { m ->
-                                if (m.id == editItem.id) m.copy(title = cleanTitle, description = cleanDesc, speaker = cleanSpeaker)
-                                else m
+                            val isCloudEdited = cloudMessages.any { it.id == editItem.id }
+                            if (isCloudEdited) {
+                                cloudMessages = CloudStorage.updateCachedMessageMeta(
+                                    context, editItem.id, cleanTitle, cleanDesc, cleanSpeaker
+                                )
+                                appScope.launch {
+                                    CloudStorage.updateMessageMetaRemote(
+                                        context, editItem.id, cleanTitle, cleanDesc, cleanSpeaker
+                                    ).onSuccess {
+                                        Toast.makeText(context, "Synced live for all members", Toast.LENGTH_SHORT).show()
+                                    }.onFailure { err ->
+                                        Toast.makeText(context, "Saved on phone (${err.message})", Toast.LENGTH_LONG).show()
+                                    }
+                                }
                             }
                             val updated = (cloudMessages + localUploads).firstOrNull { it.id == editItem.id }
                             if (updated != null && activeMessage?.id == editItem.id) {

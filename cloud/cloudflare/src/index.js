@@ -10,12 +10,13 @@
  *   GET    /messages         -> JSON list of cloud messages (newest first)
  *   POST   /upload           -> multipart upload (Bearer UPLOAD_TOKEN required)
  *   GET    /media/:key       -> R2 streaming with HTTP Range seeking support
+ *   PATCH  /messages/:id     -> update title, description, speaker in D1 (Bearer UPLOAD_TOKEN)
  *   DELETE /messages/:id     -> remove R2 object + D1 row (Bearer UPLOAD_TOKEN)
  */
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Authorization, Content-Type, Range",
   "Access-Control-Expose-Headers": "Accept-Ranges, Content-Length, Content-Range",
 };
@@ -250,7 +251,25 @@ export default {
         );
       }
 
-      // 5. Delete a cloud message (frees R2 storage immediately)
+      // 5. Update cloud message metadata (title, description, speaker)
+      if (path.startsWith("/messages/") && request.method === "PATCH") {
+        if (!isAuthorized(request, env)) {
+          return json({ error: "Unauthorized — set a valid Admin Upload Token in Settings." }, 401);
+        }
+        const id = decodeURIComponent(path.slice("/messages/".length));
+        const body = await request.json().catch(() => ({}));
+        const existing = await env.DB.prepare("SELECT id, title, description, speaker FROM messages WHERE id = ?").bind(id).first();
+        if (!existing) return json({ error: "Message not found" }, 404);
+        const nextTitle = typeof body.title === "string" && body.title.trim() ? body.title.trim() : existing.title;
+        const nextDesc = typeof body.description === "string" ? body.description.trim() : existing.description;
+        const nextSpeaker = typeof body.speaker === "string" && body.speaker.trim() ? body.speaker.trim() : existing.speaker;
+        await env.DB.prepare("UPDATE messages SET title = ?, description = ?, speaker = ? WHERE id = ?")
+          .bind(nextTitle, nextDesc, nextSpeaker, id)
+          .run();
+        return json({ ok: true, id, title: nextTitle, description: nextDesc, speaker: nextSpeaker });
+      }
+
+      // 6. Delete a cloud message (frees R2 storage immediately)
       if (path.startsWith("/messages/") && request.method === "DELETE") {
         if (!isAuthorized(request, env)) {
           return json({ error: "Unauthorized — set a valid Admin Upload Token in Settings." }, 401);

@@ -244,8 +244,7 @@ fun HomeScreen(
                             playButtonSize = 60.dp,
                             cornerRadius = 10.dp,
                             onClick = {
-                                playingDevotionId = null
-                                playingLatestInline = true
+                                onOpenMessage(latestMessage)
                             }
                         )
                     }
@@ -378,8 +377,7 @@ fun HomeScreen(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .clickable {
-                                                playingLatestInline = false
-                                                playingDevotionId = dev.id
+                                                readingDevotion = dev
                                             },
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -405,8 +403,7 @@ fun HomeScreen(
                                         playButtonSize = 52.dp,
                                         cornerRadius = 10.dp,
                                         onClick = {
-                                            playingLatestInline = false
-                                            playingDevotionId = dev.id
+                                            readingDevotion = dev
                                         }
                                     )
                                 }
@@ -494,7 +491,7 @@ fun HomeScreen(
                                 style = Type.overline.copy(color = Ink.accent, fontSize = 10.sp),
                                 modifier = Modifier.weight(1f)
                             )
-                            Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.muted, size = 24.dp)
+                            Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.muted, size = 28.dp)
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(
@@ -547,7 +544,7 @@ fun HomeScreen(
                                 text = if (upcomingEvent.isScheduleTemplate) "UPCOMING PROGRAMME" else "NEXT EVENT",
                                 style = Type.overline.copy(color = Ink.accent, fontSize = 10.sp)
                             )
-                            Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.muted, size = 20.dp)
+                            Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.muted, size = 28.dp)
                         }
                         Text(
                             text = upcomingEvent.title,
@@ -997,7 +994,7 @@ fun HomeScreen(
 
     // Full single-page devotion reader (YouTube portrait style: pinned top frame + scrollable full content)
     readingDevotion?.let { dev ->
-        var playInPage by remember(dev.id) { mutableStateOf(false) }
+        var playInPage by remember(dev.id) { mutableStateOf(dev.type == DevotionType.VIDEO) }
         val devThumb: ImageBitmap? = remember(dev.thumbnailPath) {
             val path = dev.thumbnailPath
             if (path.isNullOrBlank()) null
@@ -1075,7 +1072,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .padding(12.dp)
-                                .size(38.dp)
+                                .size(48.dp)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -1083,7 +1080,7 @@ fun HomeScreen(
                                     .background(Color.Black.copy(alpha = 0.55f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Color.White, size = 22.dp)
+                                Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Color.White, size = 28.dp)
                             }
                         }
                     }
@@ -1106,7 +1103,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .padding(12.dp)
-                                .size(38.dp)
+                                .size(48.dp)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -1114,7 +1111,7 @@ fun HomeScreen(
                                     .background(Color.Black.copy(alpha = 0.55f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Color.White, size = 22.dp)
+                                Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Color.White, size = 28.dp)
                             }
                         }
                     }
@@ -1133,7 +1130,7 @@ fun HomeScreen(
                             modifier = Modifier.size(38.dp)
                         ) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 24.dp)
+                                Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 28.dp)
                             }
                         }
                         Text(

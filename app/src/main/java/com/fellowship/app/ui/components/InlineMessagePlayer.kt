@@ -371,19 +371,19 @@ fun InlineMessagePlayer(
                 shape = CircleShape,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(16.dp)
-                    .size(48.dp)
+                    .padding(18.dp)
+                    .size(56.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.55f)),
+                        .background(Color.Black.copy(alpha = 0.6f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Lc(
                         icon = L.drawable.lucide_ic_chevron_left,
                         tint = Color.White,
-                        size = 28.dp
+                        size = 32.dp
                     )
                 }
             }
