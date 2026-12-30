@@ -36,17 +36,136 @@ fun UploadSheet(
     onPickPhotoWithMeta: (title: String, caption: String, author: String) -> Unit = { _, _, _ -> onPickPhoto() },
     onPickDocument: () -> Unit,
     onConnectYouTubeAccount: (String) -> Unit,
-    onSetUploadMeta: (audience: String, isSeries: Boolean, seriesName: String) -> Unit = { _, _, _ -> }
+    onSetUploadMeta: (audience: String, isSeries: Boolean, seriesName: String) -> Unit = { _, _, _ -> },
+    onSaveEvent: (title: String, host: String, speaker: String, location: String, date: String, time: String, schedule: String) -> Unit = { _, _, _, _, _, _, _ -> }
 ) {
     var showYouTubeConnect by remember { mutableStateOf(false) }
     var showPhotoForm by remember { mutableStateOf(false) }
+    var showEventForm by remember { mutableStateOf(false) }
     var audience by remember { mutableStateOf("All") }
     var isSeries by remember { mutableStateOf(false) }
     var seriesName by remember { mutableStateOf("") }
 
     fun commitMeta() = onSetUploadMeta(audience, isSeries, seriesName)
 
-    if (showPhotoForm) {
+    if (showEventForm) {
+        var eventTitle by remember { mutableStateOf("") }
+        var eventHost by remember { mutableStateOf("") }
+        var eventSpeaker by remember { mutableStateOf("") }
+        var eventLocation by remember { mutableStateOf("") }
+        var eventDate by remember { mutableStateOf("") }
+        var eventTime by remember { mutableStateOf("") }
+        var eventSchedule by remember { mutableStateOf("") }
+        BottomSheet(
+            title = "New Church Event",
+            onDismiss = { showEventForm = false },
+            rail = Ink.accent
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Publish an upcoming programme banner on the Home screen.",
+                    style = Type.body
+                )
+                Field(
+                    value = eventTitle,
+                    onValue = { eventTitle = it },
+                    placeholder = "Event title (e.g. Youth Fellowship Night)",
+                    leading = L.drawable.lucide_ic_bookmark
+                )
+                Field(
+                    value = eventHost,
+                    onValue = { eventHost = it },
+                    placeholder = "Host (e.g. Jehovah Ezer Home Church)",
+                    leading = L.drawable.lucide_ic_user
+                )
+                Field(
+                    value = eventSpeaker,
+                    onValue = { eventSpeaker = it },
+                    placeholder = "Lead speaker / preacher",
+                    leading = L.drawable.lucide_ic_user
+                )
+                Field(
+                    value = eventLocation,
+                    onValue = { eventLocation = it },
+                    placeholder = "Location"
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        Field(
+                            value = eventDate,
+                            onValue = { eventDate = it },
+                            placeholder = "Date (e.g. Sun, Jan 10)"
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        Field(
+                            value = eventTime,
+                            onValue = { eventTime = it },
+                            placeholder = "Time (e.g. 9:00 AM)"
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 104.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Ink.text.copy(alpha = 0.06f))
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    if (eventSchedule.isEmpty()) {
+                        Text(
+                            text = "Programme schedule (one item per line)\n9:00 AM – Praise & Worship\n10:00 AM – Word",
+                            style = Type.body.copy(color = Ink.faint)
+                        )
+                    }
+                    BasicTextField(
+                        value = eventSchedule,
+                        onValueChange = { eventSchedule = it },
+                        textStyle = Type.body.copy(color = Ink.text, lineHeight = 20.sp),
+                        cursorBrush = SolidColor(Ink.accent),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp)
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Ink.accent)
+                        .clickable {
+                            if (eventTitle.isNotBlank()) {
+                                onSaveEvent(
+                                    eventTitle.trim(),
+                                    eventHost.trim(),
+                                    eventSpeaker.trim(),
+                                    eventLocation.trim(),
+                                    eventDate.trim(),
+                                    eventTime.trim(),
+                                    eventSchedule.trim()
+                                )
+                                showEventForm = false
+                                onDismiss()
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Publish Event",
+                        style = Type.label.copy(color = Ink.onAccent, fontWeight = FontWeight.Bold)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+    } else if (showPhotoForm) {
         var photoTitle by remember { mutableStateOf("") }
         var photoCaption by remember { mutableStateOf("") }
         var photoAuthor by remember { mutableStateOf("") }
@@ -60,7 +179,7 @@ fun UploadSheet(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Add a title and accompanying text, then choose the photo from your phone.",
+                    text = "Add a title and accompanying text, then choose one or more photos from your phone.",
                     style = Type.body
                 )
                 Field(
@@ -116,7 +235,7 @@ fun UploadSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Choose photo & upload",
+                        text = "Choose photo(s) & upload",
                         style = Type.label.copy(color = Ink.onAccent, fontWeight = FontWeight.Bold)
                     )
                 }
@@ -188,10 +307,29 @@ fun UploadSheet(
                     .padding(horizontal = 20.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "AUDIENCE & FORMAT",
-                    style = Type.overline.copy(color = Ink.accent, fontSize = 11.sp)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "AUDIENCE & FORMAT",
+                        style = Type.overline.copy(color = Ink.accent, fontSize = 11.sp)
+                    )
+                    Text(
+                        text = "EVENTS",
+                        style = Type.overline.copy(
+                            color = Ink.text,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { showEventForm = true }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -259,7 +397,7 @@ fun UploadSheet(
 
             SheetAction(
                 label = "Upload photo",
-                hint = "Share a photo with title & accompanying text",
+                hint = "Share one or more event photos with title & text",
                 icon = L.drawable.lucide_ic_image,
                 tint = Ink.accent,
                 onClick = {

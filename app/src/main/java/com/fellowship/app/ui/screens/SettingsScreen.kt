@@ -609,13 +609,24 @@ fun SettingsScreen(
                     val timeoutLabels = AdminLock.TIMEOUTS.map { it.second }
                     val timeoutIdx = AdminLock.TIMEOUTS.indexOfFirst { it.first == AdminLock.timeout }.coerceAtLeast(0)
                     Section(
-                        title = "Auto-lock timeout",
-                        hint = "How long admin stays unlocked after entering the PIN."
+                        title = "Lock timeout (App & Sheets)",
+                        hint = "One timer for both App Lock and protected sheet actions (+ Upload, + Add, Delete)."
                     ) {
                         BarChoices(
                             options = timeoutLabels,
                             selectedIndex = timeoutIdx,
-                            onPick = { AdminLock.chooseTimeout(AdminLock.TIMEOUTS[it].first) }
+                            onPick = { idx ->
+                                val nextMs = AdminLock.TIMEOUTS[idx].first
+                                val apply = {
+                                    AdminLock.chooseTimeout(nextMs)
+                                    Toast.makeText(context, "Lock timeout set to ${AdminLock.TIMEOUTS[idx].second}", Toast.LENGTH_SHORT).show()
+                                }
+                                if (lockEnabled) {
+                                    AdminLock.requireAdmin("Enter admin PIN to change lock timeout") { apply() }
+                                } else {
+                                    apply()
+                                }
+                            }
                         )
                     }
 

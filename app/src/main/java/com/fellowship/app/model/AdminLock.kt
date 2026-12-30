@@ -60,6 +60,7 @@ object AdminLock {
         60_000L to "1 min",
         300_000L to "5 min",
         900_000L to "15 min",
+        1_800_000L to "30 min",
         UNTIL_CLOSED to "Close"
     )
 
@@ -69,6 +70,7 @@ object AdminLock {
         private set
 
     private var unlockedAt = 0L
+    private var backgroundedAt = 0L
 
     var asking by mutableStateOf(false)
         private set
@@ -79,7 +81,7 @@ object AdminLock {
     var askingReason by mutableStateOf("Admin password or PIN required")
         private set
 
-    var timeout by mutableLongStateOf(UNTIL_CLOSED)
+    var timeout by mutableLongStateOf(300_000L)
         private set
 
     private var pendingAction: (() -> Unit)? = null
@@ -88,7 +90,7 @@ object AdminLock {
         if (prefs != null) return
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = p
-        timeout = p.getLong(KEY_TIMEOUT, UNTIL_CLOSED)
+        timeout = p.getLong(KEY_TIMEOUT, 300_000L)
         if (!p.getBoolean(KEY_INIT_DEFAULT, false)) {
             p.edit()
                 .putString(KEY_PRIMARY_PASS_DIGEST, DEFAULT_PRIMARY_DIGEST)
@@ -145,14 +147,38 @@ object AdminLock {
 
     fun relock() {
         unlocked = false
+        unlockedAt = 0L
+        backgroundedAt = 0L
         asking = false
         pendingAction = null
     }
 
     fun backgrounded() {
-        if (timeout <= 0L) unlocked = false
+        backgroundedAt = System.currentTimeMillis()
+        if (timeout == IMMEDIATELY) {
+            unlocked = false
+        }
         asking = false
         pendingAction = null
+    }
+
+    /**
+     * Checks both App Lock (time spent in background) and sheet access timeout
+     * using the single shared admin timeout setting.
+     */
+    fun onResumed() {
+        if (!unlocked) return
+        val now = System.currentTimeMillis()
+        if (timeout == IMMEDIATELY) {
+            unlocked = false
+        } else if (timeout > 0L) {
+            val awayMs = if (backgroundedAt > 0L) now - backgroundedAt else 0L
+            val sinceUnlockMs = now - unlockedAt
+            if (awayMs >= timeout || sinceUnlockMs >= timeout) {
+                unlocked = false
+            }
+        }
+        backgroundedAt = 0L
     }
 
     fun dismiss() {

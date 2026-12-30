@@ -53,6 +53,11 @@ import kotlin.math.sin
  * Ensures only one inline message player plays at a time:
  * starting another automatically pauses the previously playing one.
  */
+/** Tracks whether any InlineMessagePlayer is currently in fullscreen mode so MainActivity hides bottom nav. */
+object FullscreenVideoState {
+    var active by mutableStateOf(false)
+}
+
 object InlineMessageSlot {
     var activeId by mutableStateOf<String?>(null)
         private set
@@ -151,6 +156,7 @@ fun InlineMessagePlayer(
     var visible by remember(item.id) { mutableStateOf(true) }
     var seekFlash by remember(item.id) { mutableIntStateOf(0) }
     var mediaPlayer by remember(item.id) { mutableStateOf<MediaPlayer?>(null) }
+    var videoAspect by remember(item.id) { mutableFloatStateOf(16f / 9f) }
     val appSettings = remember(context) { SettingsStore.load(context) }
     var activeQuality by remember(item.id) {
         mutableStateOf(if (appSettings.dataSaver) appSettings.dataSaverResolution else appSettings.streamingResolution)
@@ -229,6 +235,13 @@ fun InlineMessagePlayer(
         }
     }
 
+    DisposableEffect(fullscreen) {
+        if (fullscreen) FullscreenVideoState.active = true
+        onDispose {
+            if (fullscreen) FullscreenVideoState.active = false
+        }
+    }
+
     DisposableEffect(item.id) {
         onDispose {
             InlineMessageSlot.release(item.id)
@@ -272,53 +285,66 @@ fun InlineMessagePlayer(
                 )
             }
     ) {
-        Image(
-            painter = painterResource(id = item.thumbnailRes),
-            contentDescription = item.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        if (hasRealVideo) {
-            AndroidView(
-                factory = { ctx ->
-                    TextureView(ctx).apply {
-                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                            override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
-                                runCatching {
-                                    val mp = MediaPlayer().apply {
-                                        setDataSource(ctx, Uri.parse(item.videoUrl))
-                                        setSurface(Surface(st))
-                                        setOnPreparedListener { ready ->
-                                            loading = false
-                                            if (ready.duration > 0) totalSec = ready.duration / 1000f
-                                            if (playing) ready.start()
-                                        }
-                                        setOnInfoListener { _, what, _ ->
-                                            if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) loading = true
-                                            else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END) loading = false
-                                            false
-                                        }
-                                        setOnCompletionListener { pauseSelf() }
-                                        prepareAsync()
-                                    }
-                                    mediaPlayer = mp
-                                }.onFailure { loading = false }
-                            }
-                            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {}
-                            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                                runCatching {
-                                    mediaPlayer?.release()
-                                    mediaPlayer = null
-                                }
-                                return true
-                            }
-                            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
-                        }
-                    }
-                },
+        if (!hasRealVideo) {
+            Image(
+                painter = painterResource(id = item.thumbnailRes),
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
+        } else {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                AndroidView(
+                    factory = { ctx ->
+                        TextureView(ctx).apply {
+                            surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                                override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
+                                    runCatching {
+                                        val mp = MediaPlayer().apply {
+                                            setDataSource(ctx, Uri.parse(item.videoUrl))
+                                            setSurface(Surface(st))
+                                            setOnVideoSizeChangedListener { _, w, h ->
+                                                if (w > 0 && h > 0) {
+                                                    videoAspect = w.toFloat() / h.toFloat()
+                                                }
+                                            }
+                                            setOnPreparedListener { ready ->
+                                                loading = false
+                                                if (ready.videoWidth > 0 && ready.videoHeight > 0) {
+                                                    videoAspect = ready.videoWidth.toFloat() / ready.videoHeight.toFloat()
+                                                }
+                                                if (ready.duration > 0) totalSec = ready.duration / 1000f
+                                                if (playing) ready.start()
+                                            }
+                                            setOnInfoListener { _, what, _ ->
+                                                if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) loading = true
+                                                else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END) loading = false
+                                                false
+                                            }
+                                            setOnCompletionListener { pauseSelf() }
+                                            prepareAsync()
+                                        }
+                                        mediaPlayer = mp
+                                    }.onFailure { loading = false }
+                                }
+                                override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {}
+                                override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                                    runCatching {
+                                        mediaPlayer?.release()
+                                        mediaPlayer = null
+                                    }
+                                    return true
+                                }
+                                override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                            }
+                        }
+                    },
+                    modifier = Modifier.aspectRatio(videoAspect)
+                )
+            }
         }
 
         // Double-tap rewind / forward flash
@@ -335,6 +361,31 @@ fun InlineMessagePlayer(
                     tint = Color.White,
                     size = 26.dp
                 )
+            }
+        }
+
+        // Top-left big circular back button when fullscreen (matches WatchHub reference)
+        if (fullscreen) {
+            Tap(
+                onClick = expandToFull,
+                shape = CircleShape,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(16.dp)
+                    .size(48.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Lc(
+                        icon = L.drawable.lucide_ic_chevron_left,
+                        tint = Color.White,
+                        size = 28.dp
+                    )
+                }
             }
         }
 

@@ -19,8 +19,21 @@ data class MessageItem(
     val isLocalDemo: Boolean = true,
     val audience: String = "All",
     val isSeries: Boolean = false,
-    val seriesName: String = ""
-)
+    val seriesName: String = "",
+    val photoUrls: List<String> = emptyList()
+) {
+    val isPhotoPost: Boolean
+        get() = duration.equals("Photo", ignoreCase = true) ||
+            duration.endsWith("Photos", ignoreCase = true) ||
+            photoUrls.isNotEmpty()
+
+    val allPhotos: List<String>
+        get() = when {
+            photoUrls.isNotEmpty() -> photoUrls
+            duration.equals("Photo", ignoreCase = true) && !videoUrl.isNullOrBlank() -> listOf(videoUrl)
+            else -> emptyList()
+        }
+}
 
 object DemoContent {
     val messages: List<MessageItem> = emptyList()

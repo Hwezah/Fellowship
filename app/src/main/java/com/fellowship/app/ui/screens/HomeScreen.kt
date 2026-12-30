@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.R as L
 import com.fellowship.app.R
 import com.fellowship.app.model.AdminLock
+import com.fellowship.app.model.ChurchEvent
 import com.fellowship.app.model.DevotionItem
 import com.fellowship.app.model.AiAssistant
 import com.fellowship.app.model.AudienceGroups
@@ -56,6 +58,7 @@ import com.fellowship.app.ui.components.BarChoices
 import com.fellowship.app.ui.components.BottomSheet
 import com.fellowship.app.ui.components.Field
 import com.fellowship.app.ui.components.CloudPhotoImage
+import com.fellowship.app.ui.components.CloudVideoThumbnail
 import com.fellowship.app.ui.components.InlineMessagePlayer
 import com.fellowship.app.ui.components.Lc
 import com.fellowship.app.ui.components.SheetAction
@@ -75,7 +78,9 @@ fun HomeScreen(
     onAuthAction: (String) -> Unit,
     openAddDevotionTrigger: Int = 0,
     onConsumedAddDevotionTrigger: () -> Unit = {},
-    isAdmin: Boolean = false
+    isAdmin: Boolean = false,
+    upcomingEvent: ChurchEvent? = null,
+    onDeleteEvent: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val devotionStore = remember(context) { DevotionStore(context) }
@@ -89,6 +94,7 @@ fun HomeScreen(
     }
     var showAboutChurch by remember { mutableStateOf(false) }
     var readingDevotion by remember { mutableStateOf<DevotionItem?>(null) }
+    var viewingEvent by remember { mutableStateOf<ChurchEvent?>(null) }
 
     var playingLatestInline by remember { mutableStateOf(false) }
     var playingDevotionId by remember { mutableStateOf<String?>(null) }
@@ -209,7 +215,7 @@ fun HomeScreen(
                     )
                 }
             } else {
-                val isLatestPhoto = latestMessage.duration.equals("Photo", ignoreCase = true)
+                val isLatestPhoto = latestMessage.isPhotoPost
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -218,7 +224,7 @@ fun HomeScreen(
                 ) {
                     if (isLatestPhoto) {
                         CloudPhotoImage(
-                            urlOrPath = latestMessage.videoUrl,
+                            urlOrPath = latestMessage.allPhotos.firstOrNull() ?: latestMessage.videoUrl,
                             contentDescription = latestMessage.title,
                             modifier = Modifier
                                 .fillMaxSize()
@@ -231,8 +237,10 @@ fun HomeScreen(
                             onExpand = { fullscreenItem = latestMessage }
                         )
                     } else {
-                        VideoThumbnailCard(
-                            thumbnailRes = latestMessage.thumbnailRes,
+                        CloudVideoThumbnail(
+                            videoUrl = latestMessage.videoUrl,
+                            fallbackThumbnailRes = latestMessage.thumbnailRes,
+                            contentDescription = latestMessage.title,
                             playButtonSize = 60.dp,
                             cornerRadius = 10.dp,
                             onClick = {
@@ -511,6 +519,66 @@ fun HomeScreen(
                 }
             }
 
+
+            if (upcomingEvent != null) {
+                Spacer(Modifier.height(22.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Ink.accent.copy(alpha = 0.22f),
+                                    Ink.surface
+                                )
+                            )
+                        )
+                        .clickable { viewingEvent = upcomingEvent }
+                        .padding(18.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (upcomingEvent.isScheduleTemplate) "UPCOMING PROGRAMME" else "NEXT EVENT",
+                                style = Type.overline.copy(color = Ink.accent, fontSize = 10.sp)
+                            )
+                            Lc(icon = L.drawable.lucide_ic_chevron_right, tint = Ink.muted, size = 20.dp)
+                        }
+                        Text(
+                            text = upcomingEvent.title,
+                            style = Type.display.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        )
+                        val whenWhere = listOfNotNull(
+                            upcomingEvent.date.takeIf { it.isNotBlank() },
+                            upcomingEvent.time.takeIf { it.isNotBlank() },
+                            upcomingEvent.location.takeIf { it.isNotBlank() }
+                        ).joinToString("  ·  ")
+                        if (whenWhere.isNotBlank()) {
+                            Text(
+                                text = whenWhere,
+                                style = Type.meta.copy(color = Ink.text.copy(alpha = 0.85f), fontSize = 13.sp)
+                            )
+                        }
+                        val leadLine = listOfNotNull(
+                            upcomingEvent.host.takeIf { it.isNotBlank() }?.let { "Host: $it" },
+                            upcomingEvent.speaker.takeIf { it.isNotBlank() }?.let { "Speaker: $it" }
+                        ).joinToString("  ·  ")
+                        if (leadLine.isNotBlank()) {
+                            Text(
+                                text = leadLine,
+                                style = Type.meta.copy(color = Ink.muted, fontSize = 12.sp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
 
             Spacer(Modifier.height(110.dp))
         }
@@ -869,67 +937,286 @@ fun HomeScreen(
         }
     }
 
-    // Full devotion reader & actions sheet
-    readingDevotion?.let { dev ->
+    viewingEvent?.let { evt ->
         BottomSheet(
-            title = dev.title,
-            onDismiss = { readingDevotion = null }
+            title = evt.title,
+            onDismiss = { viewingEvent = null },
+            rail = Ink.accent
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.padding(vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
-                    text = buildString {
-                        append(if (dev.type == DevotionType.VIDEO) "Video Devotion" else "Text Devotion")
-                        if (dev.scriptureRef.isNotBlank()) append("  ·  ${dev.scriptureRef}")
-                        append("  ·  ${dev.author}  ·  ${dev.date}")
-                    },
-                    style = Type.meta.copy(color = Ink.accent)
+                    text = "PROGRAMME SCHEDULE",
+                    style = Type.overline.copy(color = Ink.accent, fontSize = 10.sp)
                 )
-                if (dev.body.isNotBlank()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Ink.surface2)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (evt.date.isNotBlank()) EventDetailRow("Date", evt.date)
+                    if (evt.time.isNotBlank()) EventDetailRow("Time", evt.time)
+                    if (evt.location.isNotBlank()) EventDetailRow("Location", evt.location)
+                    if (evt.host.isNotBlank()) EventDetailRow("Host", evt.host)
+                    if (evt.speaker.isNotBlank()) EventDetailRow("Lead Speaker", evt.speaker)
+                }
+                if (evt.schedule.isNotBlank()) {
                     Text(
-                        text = dev.body,
+                        text = "ORDER OF SERVICE",
+                        style = Type.overline.copy(color = Ink.accent, fontSize = 10.sp)
+                    )
+                    Text(
+                        text = evt.schedule,
                         style = Type.body.copy(color = Ink.text, lineHeight = 22.sp)
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                SheetAction(
-                    label = "Copy text",
-                    horizontalPadding = 0.dp,
-                    icon = L.drawable.lucide_ic_copy,
-                    onClick = {
-                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val text = "${dev.title}\n${dev.scriptureRef}\n\n${dev.body}".trim()
-                        cb.setPrimaryClip(ClipData.newPlainText("Devotion", text))
-                        Toast.makeText(context, "Devotion copied", Toast.LENGTH_SHORT).show()
-                    }
-                )
-                SheetAction(
-                    label = "Share",
-                    horizontalPadding = 0.dp,
-                    icon = L.drawable.lucide_ic_share_2,
-                    onClick = {
-                        val shareText = "${dev.title}${if (dev.scriptureRef.isNotBlank()) " (${dev.scriptureRef})" else ""}\n\n${dev.body}".trim()
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, shareText)
-                        }
-                        context.startActivity(Intent.createChooser(intent, "Share devotion"))
-                    }
-                )
-                if (isAdmin) {
+                if (isAdmin && !evt.isScheduleTemplate) {
+                    Spacer(Modifier.height(4.dp))
                     SheetAction(
-                        label = "Delete devotion",
+                        label = "Delete event",
                         horizontalPadding = 0.dp,
                         icon = L.drawable.lucide_ic_trash_2,
                         tint = Ink.danger,
                         onClick = {
-                            AdminLock.requireAdmin("Enter admin PIN to delete this devotion") {
-                                devotions = devotionStore.delete(dev.id)
-                                if (playingDevotionId == dev.id) playingDevotionId = null
-                                readingDevotion = null
-                                Toast.makeText(context, "Devotion removed", Toast.LENGTH_SHORT).show()
+                            AdminLock.requireAdmin("Enter admin PIN to delete this event") {
+                                onDeleteEvent(evt.id)
+                                viewingEvent = null
+                                Toast.makeText(context, "Event removed", Toast.LENGTH_SHORT).show()
                             }
                         }
                     )
+                }
+            }
+        }
+    }
+
+    // Full single-page devotion reader (YouTube portrait style: pinned top frame + scrollable full content)
+    readingDevotion?.let { dev ->
+        var playInPage by remember(dev.id) { mutableStateOf(false) }
+        val devThumb: ImageBitmap? = remember(dev.thumbnailPath) {
+            val path = dev.thumbnailPath
+            if (path.isNullOrBlank()) null
+            else runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+        }
+        val asMsg = remember(dev.id) {
+            MessageItem(
+                id = dev.id,
+                title = dev.title,
+                speaker = dev.author,
+                date = dev.date,
+                duration = dev.duration.ifBlank { if (dev.type == DevotionType.VIDEO) "Video" else "Devotion" },
+                thumbnailRes = dev.thumbnailRes,
+                description = dev.body,
+                videoUrl = dev.videoUrl
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Ink.bg)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Sticky top frame (video player / thumbnail / devotion header)
+                if (dev.type == DevotionType.VIDEO) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .background(Color.Black)
+                    ) {
+                        if (playInPage && fullscreenItem == null) {
+                            InlineMessagePlayer(
+                                item = asMsg,
+                                modifier = Modifier.fillMaxSize(),
+                                onExpand = { fullscreenItem = asMsg }
+                            )
+                        } else if (devThumb != null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clickable { playInPage = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    bitmap = devThumb,
+                                    contentDescription = dev.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(60.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.55f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Lc(icon = L.drawable.lucide_ic_play, tint = Color.White, size = 28.dp)
+                                }
+                            }
+                        } else {
+                            VideoThumbnailCard(
+                                thumbnailRes = dev.thumbnailRes,
+                                playButtonSize = 60.dp,
+                                cornerRadius = 0.dp,
+                                onClick = { playInPage = true }
+                            )
+                        }
+                        Tap(
+                            onClick = {
+                                playInPage = false
+                                readingDevotion = null
+                            },
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(12.dp)
+                                .size(38.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.55f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Color.White, size = 22.dp)
+                            }
+                        }
+                    }
+                } else if (devThumb != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .background(Color.Black)
+                    ) {
+                        Image(
+                            bitmap = devThumb,
+                            contentDescription = dev.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Tap(
+                            onClick = { readingDevotion = null },
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(12.dp)
+                                .size(38.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.55f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Color.White, size = 22.dp)
+                            }
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Ink.surface)
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Tap(
+                            onClick = { readingDevotion = null },
+                            shape = CircleShape,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Ink.text, size = 24.dp)
+                            }
+                        }
+                        Text(
+                            text = buildString {
+                                append("TEXT DEVOTION")
+                                if (dev.scriptureRef.isNotBlank()) append("  ·  ${dev.scriptureRef.uppercase()}")
+                            },
+                            style = Type.overline.copy(color = Ink.accent, fontSize = 11.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Scrollable full devotion content below pinned top frame
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = dev.title,
+                        style = Type.display.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    )
+                    Text(
+                        text = buildString {
+                            append(if (dev.type == DevotionType.VIDEO) "Video Devotion" else "Text Devotion")
+                            if (dev.scriptureRef.isNotBlank()) append("  ·  ${dev.scriptureRef}")
+                            append("  ·  ${dev.author}  ·  ${dev.date}")
+                        },
+                        style = Type.meta.copy(color = Ink.accent, fontSize = 13.sp)
+                    )
+                    if (dev.body.isNotBlank()) {
+                        Text(
+                            text = dev.body,
+                            style = Type.body.copy(color = Ink.text, fontSize = 15.sp, lineHeight = 24.sp)
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    SheetAction(
+                        label = "Copy text",
+                        horizontalPadding = 0.dp,
+                        icon = L.drawable.lucide_ic_copy,
+                        onClick = {
+                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            val text = "${dev.title}\n${dev.scriptureRef}\n\n${dev.body}".trim()
+                            cb.setPrimaryClip(ClipData.newPlainText("Devotion", text))
+                            Toast.makeText(context, "Devotion copied", Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                    SheetAction(
+                        label = "Share",
+                        horizontalPadding = 0.dp,
+                        icon = L.drawable.lucide_ic_share_2,
+                        onClick = {
+                            val shareText = "${dev.title}${if (dev.scriptureRef.isNotBlank()) " (${dev.scriptureRef})" else ""}\n\n${dev.body}".trim()
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, shareText)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Share devotion"))
+                        }
+                    )
+                    if (isAdmin) {
+                        SheetAction(
+                            label = "Delete devotion",
+                            horizontalPadding = 0.dp,
+                            icon = L.drawable.lucide_ic_trash_2,
+                            tint = Ink.danger,
+                            onClick = {
+                                AdminLock.requireAdmin("Enter admin PIN to delete this devotion") {
+                                    devotions = devotionStore.delete(dev.id)
+                                    if (playingDevotionId == dev.id) playingDevotionId = null
+                                    readingDevotion = null
+                                    Toast.makeText(context, "Devotion removed", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        )
+                    }
+                    Spacer(Modifier.height(96.dp))
                 }
             }
         }
@@ -964,6 +1251,25 @@ private fun ChurchProgrammeRow(
         Text(
             text = time,
             style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+        )
+    }
+}
+
+@Composable
+private fun EventDetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = label,
+            style = Type.meta.copy(color = Ink.muted, fontSize = 12.sp),
+            modifier = Modifier.padding(end = 12.dp)
+        )
+        Text(
+            text = value,
+            style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
         )
     }
 }

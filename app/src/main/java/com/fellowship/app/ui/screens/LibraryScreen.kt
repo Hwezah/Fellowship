@@ -33,7 +33,9 @@ import com.fellowship.app.model.AudienceGroups
 import com.fellowship.app.model.MessageItem
 import com.fellowship.app.ui.components.BarChoices
 import com.fellowship.app.ui.components.BottomSheet
+import com.fellowship.app.ui.components.CloudPhotoCollage
 import com.fellowship.app.ui.components.CloudPhotoImage
+import com.fellowship.app.ui.components.CloudVideoThumbnail
 import com.fellowship.app.ui.components.InlineMessagePlayer
 import com.fellowship.app.ui.components.InlineMessageSlot
 import com.fellowship.app.ui.components.Lc
@@ -325,17 +327,19 @@ fun LibraryScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     onExpand = { fullscreenItem = item }
                                 )
-                            } else if (item.duration.equals("Photo", ignoreCase = true)) {
-                                CloudPhotoImage(
-                                    urlOrPath = item.videoUrl,
+                            } else if (item.isPhotoPost) {
+                                CloudPhotoCollage(
+                                    photoUrls = item.allPhotos,
                                     contentDescription = item.title,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .clickable { onOpenMessage(item) }
                                 )
                             } else {
-                                VideoThumbnailCard(
-                                    thumbnailRes = item.thumbnailRes,
+                                CloudVideoThumbnail(
+                                    videoUrl = item.videoUrl,
+                                    fallbackThumbnailRes = item.thumbnailRes,
+                                    contentDescription = item.title,
                                     playButtonSize = 58.dp,
                                     cornerRadius = 10.dp,
                                     onClick = {
@@ -377,20 +381,6 @@ fun LibraryScreen(
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
-                            Tap(
-                                onClick = { infoMessage = item },
-                                shape = CircleShape,
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Lc(
-                                        icon = L.drawable.lucide_ic_info,
-                                        tint = Ink.text,
-                                        size = 21.dp
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(2.dp))
                             Tap(
                                 onClick = { onDownloadOrShare(item) },
                                 shape = CircleShape,
@@ -439,17 +429,19 @@ fun LibraryScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(modifier = Modifier.width(150.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))) {
-                                if (item.duration.equals("Photo", ignoreCase = true)) {
-                                    CloudPhotoImage(
-                                        urlOrPath = item.videoUrl,
+                                if (item.isPhotoPost) {
+                                    CloudPhotoCollage(
+                                        photoUrls = item.allPhotos,
                                         contentDescription = item.title,
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .clickable { onOpenMessage(item) }
                                     )
                                 } else {
-                                    VideoThumbnailCard(
-                                        thumbnailRes = item.thumbnailRes,
+                                    CloudVideoThumbnail(
+                                        videoUrl = item.videoUrl,
+                                        fallbackThumbnailRes = item.thumbnailRes,
+                                        contentDescription = item.title,
                                         playButtonSize = 36.dp,
                                         cornerRadius = 10.dp,
                                         onClick = { onOpenMessage(item) }
@@ -483,20 +475,6 @@ fun LibraryScreen(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    Tap(
-                                        onClick = { infoMessage = item },
-                                        shape = CircleShape,
-                                        modifier = Modifier.size(30.dp)
-                                    ) {
-                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                            Lc(
-                                                icon = L.drawable.lucide_ic_info,
-                                                tint = Ink.text,
-                                                size = 19.dp
-                                            )
-                                        }
-                                    }
-                                    Spacer(Modifier.width(2.dp))
                                     Tap(
                                         onClick = { onDownloadOrShare(item) },
                                         shape = CircleShape,

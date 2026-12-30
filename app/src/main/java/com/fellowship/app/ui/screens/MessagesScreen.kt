@@ -21,7 +21,9 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.R as L
 import com.fellowship.app.R
 import com.fellowship.app.model.MessageItem
+import com.fellowship.app.ui.components.CloudPhotoCollage
 import com.fellowship.app.ui.components.CloudPhotoImage
+import com.fellowship.app.ui.components.CloudVideoThumbnail
 import com.fellowship.app.ui.components.InlineMessagePlayer
 import com.fellowship.app.ui.components.InlineMessageSlot
 import com.fellowship.app.ui.components.Lc
@@ -40,7 +42,7 @@ fun MessagesScreen(
     onPlayMessage: (MessageItem) -> Unit,
     onDownloadMessage: (MessageItem) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember(activeMessage?.id) { mutableStateOf(true) }
     val activeInlineIds = remember { mutableStateMapOf<String, Boolean>() }
     var fullscreenItem by remember { mutableStateOf<MessageItem?>(null) }
 
@@ -79,30 +81,35 @@ fun MessagesScreen(
         return
     }
 
+    val otherMessages = remember(messages, activeMessage.id) { messages.filterNot { it.id == activeMessage.id } }
+
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            item {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Sticky main frame (YouTube portrait style — stays pinned while content scrolls below)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .background(Color.Black)
+            ) {
                 if (largeCards && activeInlineIds[activeMessage.id] == true && fullscreenItem == null) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-                        InlineMessagePlayer(
-                            item = activeMessage,
-                            modifier = Modifier.fillMaxSize(),
-                            onExpand = { fullscreenItem = activeMessage }
-                        )
-                    }
-                } else if (activeMessage.duration.equals("Photo", ignoreCase = true)) {
+                    InlineMessagePlayer(
+                        item = activeMessage,
+                        modifier = Modifier.fillMaxSize(),
+                        onExpand = { fullscreenItem = activeMessage }
+                    )
+                } else if (activeMessage.isPhotoPost) {
+                    val leadPhoto = activeMessage.allPhotos.firstOrNull() ?: activeMessage.videoUrl
                     CloudPhotoImage(
-                        urlOrPath = activeMessage.videoUrl,
+                        urlOrPath = leadPhoto,
                         contentDescription = activeMessage.title,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
+                        modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    VideoThumbnailCard(
-                        thumbnailRes = activeMessage.thumbnailRes,
+                    CloudVideoThumbnail(
+                        videoUrl = activeMessage.videoUrl,
+                        fallbackThumbnailRes = activeMessage.thumbnailRes,
+                        contentDescription = activeMessage.title,
                         playButtonSize = 68.dp,
                         cornerRadius = 0.dp,
                         onClick = {
@@ -110,6 +117,34 @@ fun MessagesScreen(
                             else onPlayMessage(activeMessage)
                         }
                     )
+                }
+            }
+
+            // Scrollable full content below the pinned top frame
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+            item {
+                val extraPhotos = if (activeMessage.isPhotoPost) activeMessage.allPhotos.drop(1) else emptyList()
+                if (extraPhotos.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        extraPhotos.forEach { photoUrl ->
+                            CloudPhotoImage(
+                                urlOrPath = photoUrl,
+                                contentDescription = activeMessage.title,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(4f / 3f)
+                            )
+                        }
+                    }
                 }
 
                 Column(
@@ -159,16 +194,18 @@ fun MessagesScreen(
                     }
                 }
 
-                HorizontalDivider(color = Ink.text.copy(alpha = 0.08f), thickness = 0.5.dp)
+                if (otherMessages.isNotEmpty()) {
+                    HorizontalDivider(color = Ink.text.copy(alpha = 0.08f), thickness = 0.5.dp)
 
-                Text(
-                    text = "Recent Messages",
-                    style = Type.display,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
-                )
+                    Text(
+                        text = "Recent Messages",
+                        style = Type.display,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
+                    )
+                }
             }
 
-            itemsIndexed(messages, key = { _, it -> it.id }) { index, item ->
+            itemsIndexed(otherMessages, key = { _, it -> it.id }) { index, item ->
                 val saved = downloadedIds.contains(item.id)
                 var rowExpanded by remember(item.id) { mutableStateOf(false) }
 
@@ -191,17 +228,19 @@ fun MessagesScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     onExpand = { fullscreenItem = item }
                                 )
-                            } else if (item.duration.equals("Photo", ignoreCase = true)) {
-                                CloudPhotoImage(
-                                    urlOrPath = item.videoUrl,
+                            } else if (item.isPhotoPost) {
+                                CloudPhotoCollage(
+                                    photoUrls = item.allPhotos,
                                     contentDescription = item.title,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .clickable { onSelectMessage(item) }
                                 )
                             } else {
-                                VideoThumbnailCard(
-                                    thumbnailRes = item.thumbnailRes,
+                                CloudVideoThumbnail(
+                                    videoUrl = item.videoUrl,
+                                    fallbackThumbnailRes = item.thumbnailRes,
+                                    contentDescription = item.title,
                                     playButtonSize = 58.dp,
                                     cornerRadius = 10.dp,
                                     onClick = { activeInlineIds[item.id] = true }
@@ -223,11 +262,6 @@ fun MessagesScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                            }
-                            Tap(onClick = { rowExpanded = !rowExpanded }, modifier = Modifier.size(38.dp)) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Lc(icon = L.drawable.lucide_ic_info, tint = Ink.text.copy(alpha = 0.85f), size = 26.dp)
-                                }
                             }
                             Tap(onClick = { onDownloadMessage(item) }, modifier = Modifier.size(38.dp)) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -251,9 +285,9 @@ fun MessagesScreen(
                     // Compact mode: never plays inline — opens message directly.
                     val shape = if (joinedCards) {
                         when {
-                            messages.size == 1 -> RoundedCornerShape(18.dp)
+                            otherMessages.size == 1 -> RoundedCornerShape(18.dp)
                             index == 0 -> RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
-                            index == messages.lastIndex -> RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)
+                            index == otherMessages.lastIndex -> RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)
                             else -> RoundedCornerShape(0.dp)
                         }
                     } else {
@@ -278,17 +312,19 @@ fun MessagesScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(modifier = Modifier.width(136.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))) {
-                                if (item.duration.equals("Photo", ignoreCase = true)) {
-                                    CloudPhotoImage(
-                                        urlOrPath = item.videoUrl,
+                                if (item.isPhotoPost) {
+                                    CloudPhotoCollage(
+                                        photoUrls = item.allPhotos,
                                         contentDescription = item.title,
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .clickable { onSelectMessage(item) }
                                     )
                                 } else {
-                                    VideoThumbnailCard(
-                                        thumbnailRes = item.thumbnailRes,
+                                    CloudVideoThumbnail(
+                                        videoUrl = item.videoUrl,
+                                        fallbackThumbnailRes = item.thumbnailRes,
+                                        contentDescription = item.title,
                                         playButtonSize = 36.dp,
                                         cornerRadius = 10.dp,
                                         onClick = { onSelectMessage(item) }
@@ -316,12 +352,6 @@ fun MessagesScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    Tap(onClick = { rowExpanded = !rowExpanded }, modifier = Modifier.size(30.dp)) {
-                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                            Lc(icon = L.drawable.lucide_ic_info, tint = Ink.text.copy(alpha = 0.85f), size = 24.dp)
-                                        }
-                                    }
-                                    Spacer(Modifier.width(4.dp))
                                     Tap(onClick = { onDownloadMessage(item) }, modifier = Modifier.size(30.dp)) {
                                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             Lc(
@@ -343,7 +373,7 @@ fun MessagesScreen(
                         )
                     }
 
-                    if (joinedCards && index < messages.lastIndex) {
+                    if (joinedCards && index < otherMessages.lastIndex) {
                         HorizontalDivider(
                             color = Ink.text.copy(alpha = 0.08f),
                             thickness = 0.5.dp,
@@ -354,6 +384,7 @@ fun MessagesScreen(
             }
 
             item { Spacer(Modifier.height(24.dp)) }
+            }
         }
 
         // Full-screen player overlay (opened by expand icon or rotating horizontal while playing).

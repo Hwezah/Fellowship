@@ -47,7 +47,16 @@ object LocalUploadsStore {
                         isLocalDemo = false,
                         audience = o.optString("audience", "All"),
                         isSeries = o.optBoolean("isSeries", false),
-                        seriesName = o.optString("seriesName", "")
+                        seriesName = o.optString("seriesName", ""),
+                        photoUrls = buildList {
+                            val pa = o.optJSONArray("photoUrls")
+                            if (pa != null) {
+                                for (j in 0 until pa.length()) {
+                                    val s = pa.optString(j, "")
+                                    if (s.isNotBlank()) add(s)
+                                }
+                            }
+                        }
                     )
                 )
             }
@@ -97,6 +106,57 @@ object LocalUploadsStore {
             audience = audience.ifBlank { "All" },
             isSeries = isSeries,
             seriesName = if (isSeries) seriesName.trim() else ""
+        )
+        return prependAndSave(context, item)
+    }
+
+
+    fun addMultiplePhotos(
+        context: Context,
+        uris: List<Uri>,
+        audience: String = "All",
+        isSeries: Boolean = false,
+        seriesName: String = "",
+        customTitle: String = "",
+        customDescription: String = "",
+        customSpeaker: String = ""
+    ): List<MessageItem> {
+        if (uris.isEmpty()) return load(context)
+        if (uris.size == 1) {
+            return addFromUri(
+                context, uris.first(), "Photo", "jpg",
+                audience, isSeries, seriesName,
+                customTitle, customDescription, customSpeaker
+            )
+        }
+        val groupId = "local_${UUID.randomUUID().toString().take(8)}"
+        val savedUrls = uris.mapIndexed { idx, uri ->
+            val displayName = resolveDisplayName(context, uri) ?: "photo_${idx + 1}.jpg"
+            val ext = displayName.substringAfterLast(".", "jpg").lowercase()
+            val destFile = File(uploadsDir(context), "${groupId}_${idx}.$ext")
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    destFile.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            if (destFile.exists() && destFile.length() > 0L) Uri.fromFile(destFile).toString() else uri.toString()
+        }
+        val firstName = resolveDisplayName(context, uris.first()) ?: "Event ${todayLabel()}"
+        val cleanTitle = customTitle.trim().ifBlank { firstName.substringBeforeLast(".").ifBlank { "Event Photos" } }
+        val item = MessageItem(
+            id = groupId,
+            title = cleanTitle,
+            speaker = customSpeaker.trim().ifBlank { "Uploaded in app" },
+            date = todayLabel(),
+            duration = "${savedUrls.size} Photos",
+            thumbnailRes = R.drawable.demo_thumb_3,
+            description = customDescription.trim().ifBlank { "Shared ${savedUrls.size} photos to Jehovah Ezer." },
+            videoUrl = savedUrls.first(),
+            isLocalDemo = false,
+            audience = audience.ifBlank { "All" },
+            isSeries = isSeries,
+            seriesName = if (isSeries) seriesName.trim() else "",
+            photoUrls = savedUrls
         )
         return prependAndSave(context, item)
     }
@@ -192,6 +252,11 @@ object LocalUploadsStore {
                     put("audience", m.audience)
                     put("isSeries", m.isSeries)
                     put("seriesName", m.seriesName)
+                    if (m.photoUrls.isNotEmpty()) {
+                        val pa = JSONArray()
+                        m.photoUrls.forEach { pa.put(it) }
+                        put("photoUrls", pa)
+                    }
                 }
             )
         }

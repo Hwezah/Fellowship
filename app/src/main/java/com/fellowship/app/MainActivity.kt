@@ -63,6 +63,7 @@ import com.fellowship.app.downloads.DownloadHelper
 import com.fellowship.app.downloads.MediaFormat
 import com.fellowship.app.model.AdminLock
 import com.fellowship.app.model.AdminLockSheet
+import com.fellowship.app.model.ChurchEventStore
 import com.fellowship.app.model.MessageItem
 import com.fellowship.app.model.CloudStorage
 import com.fellowship.app.model.CloudUploadResult
@@ -212,6 +213,7 @@ private fun FellowshipApp(
     var localUploads by remember { mutableStateOf(LocalUploadsStore.load(context)) }
     var cloudMessages by remember { mutableStateOf(CloudStorage.loadCachedMessages(context)) }
     var youtubeMessages by remember { mutableStateOf(YouTubeChannelSync.loadCachedMessages(context)) }
+    var churchEvents by remember { mutableStateOf(ChurchEventStore.load(context)) }
     val messages = remember(cloudMessages, localUploads, youtubeMessages) {
         (cloudMessages + localUploads + youtubeMessages).distinctBy { it.id }
     }
@@ -315,6 +317,7 @@ private fun FellowshipApp(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) { AdminLock.backgrounded() }
             if (event == Lifecycle.Event.ON_RESUME) {
+                AdminLock.onResumed()
                 scope.launch {
                     val fresh = AutoUpdater.checkForUpdate(context)
                     if (fresh != null) {
@@ -365,11 +368,11 @@ private fun FellowshipApp(
     }
 
     val pickPhotoLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
-            localUploads = LocalUploadsStore.addFromUri(
-                context, uri, "Photo", "jpg",
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            localUploads = LocalUploadsStore.addMultiplePhotos(
+                context, uris,
                 pendingAudience, pendingIsSeries, pendingSeriesName,
                 customTitle = pendingPhotoTitle,
                 customDescription = pendingPhotoCaption,
@@ -378,9 +381,12 @@ private fun FellowshipApp(
             pendingPhotoTitle = ""
             pendingPhotoCaption = ""
             pendingPhotoAuthor = ""
-            localUploads.firstOrNull()?.let { pushToCloud(it, "Photo") }
+            localUploads.firstOrNull()?.let { added ->
+                if (uris.size == 1) pushToCloud(added, "Photo")
+            }
             selectedTab = NavTab.LIBRARY
-            Toast.makeText(context, "Photo added to Library", Toast.LENGTH_SHORT).show()
+            val label = if (uris.size > 1) "${uris.size} photos added to Library" else "Photo added to Library"
+            Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -437,7 +443,7 @@ private fun FellowshipApp(
     Scaffold(
         containerColor = Ink.bg,
         bottomBar = {
-            if (OpenSheets.count == 0) {
+            if (OpenSheets.count == 0 && !com.fellowship.app.ui.components.FullscreenVideoState.active) {
                 FellowshipBottomNav(
                     settings = settings,
                     selectedTab = selectedTab,
@@ -502,6 +508,10 @@ private fun FellowshipApp(
                             openAddDevotionTrigger = addDevotionTrigger,
                             onConsumedAddDevotionTrigger = { addDevotionTrigger = 0 },
                             isAdmin = isAdmin,
+                            upcomingEvent = churchEvents.firstOrNull() ?: ChurchEventStore.nextScheduledTemplate(),
+                            onDeleteEvent = { id ->
+                                churchEvents = ChurchEventStore.delete(context, id)
+                            },
                             onAuthAction = { label ->
                                 Toast.makeText(context, "$label coming soon", Toast.LENGTH_SHORT).show()
                             }
@@ -797,6 +807,14 @@ private fun FellowshipApp(
                 youtubeAccount = acct
                 prefs.edit().putString("youtube_account", acct).apply()
                 Toast.makeText(context, "Saved YouTube source: $acct", Toast.LENGTH_SHORT).show()
+            },
+            onSaveEvent = { title, host, speaker, location, date, time, schedule ->
+                churchEvents = ChurchEventStore.add(
+                    context, title, host, speaker, location, date, time, schedule
+                )
+                isSettingsOpen = false
+                selectedTab = NavTab.HOME
+                Toast.makeText(context, "Event published to Home!", Toast.LENGTH_SHORT).show()
             }
         )
     }
