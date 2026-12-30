@@ -15,6 +15,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -351,14 +353,16 @@ fun BarChoices(
     options: List<String>,
     selectedIndex: Int,
     onPick: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val scroll = options.size > 5
+    val barMod = modifier.graphicsLayer { alpha = if (enabled) 1f else 0.42f }.then(if (enabled && options.size > 1) Modifier.swipeTabs(selectedIndex, options.size, onPick) else Modifier)
     Row(
         modifier = if (scroll) {
-            modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp)
+            barMod.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp)
         } else {
-            modifier.fillMaxWidth().padding(vertical = 4.dp)
+            barMod.fillMaxWidth().padding(vertical = 4.dp)
         },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (scroll) Arrangement.spacedBy(8.dp) else Arrangement.SpaceBetween
@@ -366,7 +370,7 @@ fun BarChoices(
         options.forEachIndexed { idx, label ->
             val on = idx == selectedIndex
             Tap(
-                onClick = { onPick(idx) },
+                onClick = { if (enabled) onPick(idx) },
                 shape = RoundedCornerShape(6.dp)
             ) {
                 Row(
@@ -405,6 +409,30 @@ fun BarChoices(
             }
         }
     }
+}
+
+
+/**
+ * Makes any tab row or screen container swappable left and right by horizontal swipe.
+ */
+fun Modifier.swipeTabs(
+    currentIndex: Int,
+    tabCount: Int,
+    onSelect: (Int) -> Unit
+): Modifier = this.pointerInput(currentIndex, tabCount) {
+    var totalDrag = 0f
+    detectHorizontalDragGestures(
+        onDragStart = { totalDrag = 0f },
+        onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
+        onDragEnd = {
+            if (totalDrag < -90f && currentIndex < tabCount - 1) {
+                onSelect(currentIndex + 1)
+            } else if (totalDrag > 90f && currentIndex > 0) {
+                onSelect(currentIndex - 1)
+            }
+            totalDrag = 0f
+        }
+    )
 }
 
 /**

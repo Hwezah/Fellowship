@@ -35,6 +35,7 @@ import com.fellowship.app.model.AdminLock
 import com.fellowship.app.model.AudienceGroups
 import com.fellowship.app.model.MessageItem
 import com.fellowship.app.ui.components.BarChoices
+import com.fellowship.app.ui.components.swipeTabs
 import com.fellowship.app.ui.components.BottomSheet
 import com.fellowship.app.ui.components.CloudPhotoCollage
 import com.fellowship.app.ui.components.CloudPhotoImage
@@ -98,6 +99,7 @@ fun LibraryScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .swipeTabs(currentIndex = tabIndex, tabCount = 3, onSelect = { tabIndex = it })
                 .padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 110.dp)
         ) {

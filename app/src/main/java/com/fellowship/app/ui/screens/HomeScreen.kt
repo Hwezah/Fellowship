@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 import com.fellowship.app.model.DevotionType
 import com.fellowship.app.model.MessageItem
 import com.fellowship.app.ui.components.BarChoices
+import com.fellowship.app.ui.components.swipeTabs
 import com.fellowship.app.ui.components.BottomSheet
 import com.fellowship.app.ui.components.Field
 import com.fellowship.app.ui.components.CloudPhotoImage
@@ -630,7 +631,10 @@ fun HomeScreen(
             title = "New Devotion",
             onDismiss = { showAddDevotion = false }
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.swipeTabs(currentIndex = typeIndex, tabCount = 2, onSelect = { typeIndex = it }),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 BarChoices(
                     options = listOf("Text block", "Video block"),
                     selectedIndex = typeIndex,

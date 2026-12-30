@@ -234,7 +234,11 @@ data class AppSettings(
     val streamingResolution: String = "Auto",
     val downloadResolution: String = "720p",
     val dataSaver: Boolean = false,
-    val dataSaverResolution: String = "480p"
+    val dataSaverResolution: String = "480p",
+    val dataSaverStreaming: Boolean = false,
+    val dataSaverStreamingResolution: String = "480p",
+    val dataSaverDownloads: Boolean = false,
+    val dataSaverDownloadsResolution: String = "720p"
 )
 
 object SettingsStore {
@@ -260,7 +264,11 @@ object SettingsStore {
             streamingResolution = p.getString("streamingResolution", "Auto") ?: "Auto",
             downloadResolution = p.getString("downloadResolution", "720p") ?: "720p",
             dataSaver = p.getBoolean("dataSaver", false),
-            dataSaverResolution = p.getString("dataSaverResolution", "480p") ?: "480p"
+            dataSaverResolution = p.getString("dataSaverResolution", "480p") ?: "480p",
+            dataSaverStreaming = p.getBoolean("dataSaverStreaming", p.getBoolean("dataSaver", false)),
+            dataSaverStreamingResolution = p.getString("dataSaverStreamingResolution", p.getString("dataSaverResolution", "480p")) ?: "480p",
+            dataSaverDownloads = p.getBoolean("dataSaverDownloads", p.getBoolean("dataSaver", false)),
+            dataSaverDownloadsResolution = p.getString("dataSaverDownloadsResolution", "720p") ?: "720p"
         )
     }
 
@@ -282,8 +290,12 @@ object SettingsStore {
             .putString("bibleLang", s.bibleLang.name)
             .putString("streamingResolution", s.streamingResolution)
             .putString("downloadResolution", s.downloadResolution)
-            .putBoolean("dataSaver", s.dataSaver)
-            .putString("dataSaverResolution", s.dataSaverResolution)
+            .putBoolean("dataSaver", s.dataSaverStreaming || s.dataSaverDownloads)
+            .putString("dataSaverResolution", s.dataSaverStreamingResolution)
+            .putBoolean("dataSaverStreaming", s.dataSaverStreaming)
+            .putString("dataSaverStreamingResolution", s.dataSaverStreamingResolution)
+            .putBoolean("dataSaverDownloads", s.dataSaverDownloads)
+            .putString("dataSaverDownloadsResolution", s.dataSaverDownloadsResolution)
             .apply()
     }
 }

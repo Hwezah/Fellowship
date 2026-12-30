@@ -173,7 +173,7 @@ fun SettingsScreen(
                 SettingsEntryItem(L.drawable.lucide_ic_palette, "Appearance", "Theme, accent, nav bar, glass & active tab style", SettingsPanel.APPEARANCE)
             )
             val group3 = listOf(
-                SettingsEntryItem(L.drawable.lucide_ic_play, "Playback", if (settings.dataSaver) "Data Saver ON (${settings.dataSaverResolution}) · Resolution" else "Streaming resolution & Data Saver", SettingsPanel.PLAYBACK),
+                SettingsEntryItem(L.drawable.lucide_ic_play, "Playback", if (settings.dataSaverStreaming) "Data Saver ON (${settings.dataSaverStreamingResolution}) · Resolution" else "Streaming resolution & Data Saver", SettingsPanel.PLAYBACK),
                 SettingsEntryItem(R.drawable.ic_download, "Downloads", "Quality, Wi-Fi rule and saved notes", SettingsPanel.DOWNLOADS),
                 SettingsEntryItem(R.drawable.ic_bible_flat, "Bible", "Default language (English & Luganda)", SettingsPanel.BIBLE),
                 SettingsEntryItem(
@@ -661,44 +661,71 @@ fun SettingsScreen(
                     ) { onUpdateSettings(settings.copy(showFeaturedOnHome = it)) }
                 }
                 SettingsPanel.PLAYBACK -> {
+                    val saverOpts = listOf("240p", "360p", "480p", "720p")
+                    Text("DATA SAVER", style = Type.overline.copy(color = Color(0xFFFF8C00)), modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
                     ToggleSection(
-                        title = "Data Saver mode",
-                        hint = "Caps streaming and downloads to save mobile data.",
-                        checked = settings.dataSaver
-                    ) { onUpdateSettings(settings.copy(dataSaver = it)) }
+                        title = "Data Saver (Streaming)",
+                        hint = "Limits YouTube playback to ${settings.dataSaverStreamingResolution} (unless you manually pick a higher resolution in the player). R2 video and audio play normally until multi-resolution tiers are added. Overrides Streaming resolution below.",
+                        checked = settings.dataSaverStreaming
+                    ) { onUpdateSettings(settings.copy(dataSaverStreaming = it)) }
 
-                    val saverOpts = listOf("144p", "240p", "360p", "480p", "720p")
-                    Section(
-                        title = "Data Saver resolution",
-                        hint = "Maximum quality used when Data Saver is on: ${settings.dataSaverResolution}"
-                    ) {
-                        BarChoices(
-                            options = saverOpts,
-                            selectedIndex = saverOpts.indexOf(settings.dataSaverResolution).coerceAtLeast(1),
-                            onPick = { onUpdateSettings(settings.copy(dataSaverResolution = saverOpts[it])) }
-                        )
-                    }
-                    val streamOpts = listOf("Auto", "1080p", "720p", "480p", "360p", "240p", "144p")
+                    BarChoices(
+                        options = saverOpts,
+                        selectedIndex = saverOpts.indexOf(settings.dataSaverStreamingResolution).let { if (it >= 0) it else 2 },
+                        onPick = { onUpdateSettings(settings.copy(dataSaverStreamingResolution = saverOpts[it])) }
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+                    val streamOpts = listOf("Auto", "1080p", "720p", "480p", "360p", "240p")
+                    Text("QUALITY & PLAYER", style = Type.overline.copy(color = Color(0xFFFF8C00)), modifier = Modifier.padding(bottom = 6.dp))
                     Section(
                         title = "Streaming resolution",
-                        hint = "Preferred playback quality: ${settings.streamingResolution}"
+                        hint = if (settings.dataSaverStreaming)
+                            "Overridden by Data Saver (Streaming) — capped at ${settings.dataSaverStreamingResolution}. Turn it off above to change this."
+                        else
+                            "Preferred YouTube playback quality: ${settings.streamingResolution} (R2 videos & audio play normally)"
                     ) {
                         BarChoices(
                             options = streamOpts,
-                            selectedIndex = streamOpts.indexOf(settings.streamingResolution).coerceAtLeast(0),
+                            selectedIndex = streamOpts.indexOf(
+                                if (settings.dataSaverStreaming) settings.dataSaverStreamingResolution else settings.streamingResolution
+                            ).coerceAtLeast(0),
+                            enabled = !settings.dataSaverStreaming,
                             onPick = { onUpdateSettings(settings.copy(streamingResolution = streamOpts[it])) }
                         )
                     }
                 }
                 SettingsPanel.DOWNLOADS -> {
-                    val dlOpts = listOf("Auto", "1080p", "720p", "480p", "360p", "240p", "144p")
+                    val dlSaverOpts = listOf("240p", "360p", "480p", "720p")
+                    Text("DATA SAVER", style = Type.overline.copy(color = Color(0xFFFF8C00)), modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+                    ToggleSection(
+                        title = "Data Saver (Downloads)",
+                        hint = "Limits downloads to ${settings.dataSaverDownloadsResolution}. Overrides Download resolution below.",
+                        checked = settings.dataSaverDownloads
+                    ) { onUpdateSettings(settings.copy(dataSaverDownloads = it)) }
+
+                    BarChoices(
+                        options = dlSaverOpts,
+                        selectedIndex = dlSaverOpts.indexOf(settings.dataSaverDownloadsResolution).let { if (it >= 0) it else 3 },
+                        onPick = { onUpdateSettings(settings.copy(dataSaverDownloadsResolution = dlSaverOpts[it])) }
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+                    val dlOpts = listOf("1080p", "720p", "480p", "360p", "240p")
+                    Text("PREFERRED DOWNLOAD", style = Type.overline.copy(color = Color(0xFFFF8C00)), modifier = Modifier.padding(bottom = 6.dp))
                     Section(
-                        title = "Preferred download resolution",
-                        hint = if (settings.dataSaver) "Capped by Data Saver: ${settings.dataSaverResolution} (default: ${settings.downloadResolution})" else "Current: ${settings.downloadResolution}"
+                        title = "Download resolution",
+                        hint = if (settings.dataSaverDownloads)
+                            "Overridden by Data Saver (Downloads) — capped at ${settings.dataSaverDownloadsResolution}. Turn it off above to change this."
+                        else
+                            "Current: ${settings.downloadResolution}"
                     ) {
                         BarChoices(
                             options = dlOpts,
-                            selectedIndex = dlOpts.indexOf(settings.downloadResolution).coerceAtLeast(2),
+                            selectedIndex = dlOpts.indexOf(
+                                if (settings.dataSaverDownloads) settings.dataSaverDownloadsResolution else settings.downloadResolution
+                            ).coerceAtLeast(1),
+                            enabled = !settings.dataSaverDownloads,
                             onPick = { onUpdateSettings(settings.copy(downloadResolution = dlOpts[it])) }
                         )
                     }

@@ -164,7 +164,7 @@ fun InlineMessagePlayer(
     var videoAspect by remember(item.id) { mutableFloatStateOf(16f / 9f) }
     val appSettings = remember(context) { SettingsStore.load(context) }
     var activeQuality by remember(item.id) {
-        mutableStateOf(if (appSettings.dataSaver) appSettings.dataSaverResolution else appSettings.streamingResolution)
+        mutableStateOf(if (appSettings.dataSaverStreaming) appSettings.dataSaverStreamingResolution else appSettings.streamingResolution)
     }
     var showQualitySheet by remember(item.id) { mutableStateOf(false) }
 
@@ -206,6 +206,19 @@ fun InlineMessagePlayer(
     }
 
     if (youtubeId != null) {
+        val ytWebViewRef = remember(item.id) { mutableStateOf<WebView?>(null) }
+        val ytQualCode: (String) -> String = { q ->
+            when (q) {
+                "1080p" -> "hd1080"
+                "720p" -> "hd720"
+                "480p" -> "large"
+                "360p" -> "medium"
+                "240p" -> "small"
+                "144p" -> "tiny"
+                else -> "default"
+            }
+        }
+        val initialYtQual = ytQualCode(activeQuality)
         Box(modifier = modifier.background(Color.Black)) {
             AndroidView(
                 factory = { ctx ->
@@ -221,13 +234,100 @@ fun InlineMessagePlayer(
                         settings.useWideViewPort = true
                         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                         setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
-                        val embedUrl = "https://www.youtube.com/embed/$youtubeId?playsinline=1&rel=0&modestbranding=1&autoplay=1"
-                        val headers = mapOf("Referer" to "https://www.youtube.com")
-                        loadUrl(embedUrl, headers)
+                        val origin = "https://jehovah-ezer-cloud.jehovahezer2026.workers.dev"
+                        val html = """
+                            <!DOCTYPE html>
+                            <html>
+                            <head>
+                              <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+                              <meta name="referrer" content="strict-origin-when-cross-origin">
+                              <style>
+                                html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+                                #player { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+                              </style>
+                            </head>
+                            <body>
+                              <div id="player"></div>
+                              <script src="https://www.youtube.com/iframe_api"></script>
+                              <script>
+                                var ytPlayer;
+                                var desiredQual = '$initialYtQual';
+                                function onYouTubeIframeAPIReady() {
+                                  ytPlayer = new YT.Player('player', {
+                                    videoId: '$youtubeId',
+                                    playerVars: {
+                                      playsinline: 1,
+                                      rel: 0,
+                                      modestbranding: 1,
+                                      controls: 1,
+                                      enablejsapi: 1,
+                                      origin: '$origin'
+                                    },
+                                    events: {
+                                      onReady: function(e) {
+                                        if (desiredQual && desiredQual !== 'default') {
+                                          try { e.target.setPlaybackQuality(desiredQual); } catch(_) {}
+                                        }
+                                      },
+                                      onStateChange: function(e) {
+                                        if (e.data === 1 && desiredQual && desiredQual !== 'default') {
+                                          try { e.target.setPlaybackQuality(desiredQual); } catch(_) {}
+                                        }
+                                      }
+                                    }
+                                  });
+                                }
+                                function setYtQuality(q) {
+                                  desiredQual = q;
+                                  if (ytPlayer && ytPlayer.setPlaybackQuality) {
+                                    try { ytPlayer.setPlaybackQuality(q); } catch(_) {}
+                                  }
+                                }
+                              </script>
+                            </body>
+                            </html>
+                        """.trimIndent()
+                        loadDataWithBaseURL("$origin/", html, "text/html", "UTF-8", null)
+                        ytWebViewRef.value = this
                     }
                 },
                 modifier = Modifier.fillMaxSize()
             )
+            // Top-right resolution chip (Auto / 480p / etc.) + Expand button
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Tap(
+                    onClick = { showQualitySheet = true },
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(Color.Black.copy(alpha = 0.65f))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = activeQuality,
+                            style = Type.meta.copy(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        )
+                    }
+                }
+                if (!fullscreen) {
+                    Tap(onClick = expandToFull, shape = CircleShape) {
+                        Lc(
+                            icon = L.drawable.lucide_ic_maximize,
+                            modifier = Modifier.padding(8.dp),
+                            tint = Color.White,
+                            size = 24.dp
+                        )
+                    }
+                }
+            }
             if (fullscreen) {
                 Tap(
                     onClick = expandToFull,
@@ -246,20 +346,28 @@ fun InlineMessagePlayer(
                         Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Color.White, size = 32.dp)
                     }
                 }
-            } else {
-                Tap(
-                    onClick = expandToFull,
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
+            }
+            if (showQualitySheet) {
+                val ytQuals = listOf("Auto", "1080p", "720p", "480p", "360p", "240p")
+                BottomSheet(
+                    title = "YouTube quality",
+                    onDismiss = { showQualitySheet = false },
+                    contentPadding = 0.dp
                 ) {
-                    Lc(
-                        icon = L.drawable.lucide_ic_maximize,
-                        modifier = Modifier.padding(8.dp),
-                        tint = Color.White,
-                        size = 24.dp
-                    )
+                    ytQuals.forEach { q ->
+                        val picked = activeQuality == q
+                        SheetAction(
+                            label = if (q == "Auto") "Auto (recommended)" else q,
+                            hint = if (picked) "Selected" else if (appSettings.dataSaverStreaming && q == appSettings.dataSaverStreamingResolution) "Data Saver cap" else null,
+                            icon = if (picked) L.drawable.lucide_ic_check else L.drawable.lucide_ic_video,
+                            onClick = {
+                                activeQuality = q
+                                val code = ytQualCode(q)
+                                ytWebViewRef.value?.evaluateJavascript("setYtQuality('$code');", null)
+                                showQualitySheet = false
+                            }
+                        )
+                    }
                 }
             }
         }
