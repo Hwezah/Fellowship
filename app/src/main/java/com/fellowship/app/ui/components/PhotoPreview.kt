@@ -45,7 +45,7 @@ import java.net.URL
 fun extractYouTubeVideoId(url: String?): String? {
     if (url.isNullOrBlank()) return null
     val patterns = listOf(
-        Regex("(?:youtube\.com/watch\?.*v=|youtu\.be/|youtube\.com/embed/|youtube\.com/shorts/)([a-zA-Z0-9_-]{11})")
+        Regex("""(?:youtube\.com/watch\?.*v=|youtu\.be/|youtube\.com/embed/|youtube\.com/shorts/)([a-zA-Z0-9_-]{11})""")
     )
     for (p in patterns) {
         p.find(url)?.let { return it.groupValues[1] }
