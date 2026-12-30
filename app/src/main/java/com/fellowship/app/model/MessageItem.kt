@@ -20,7 +20,8 @@ data class MessageItem(
     val audience: String = "All",
     val isSeries: Boolean = false,
     val seriesName: String = "",
-    val photoUrls: List<String> = emptyList()
+    val photoUrls: List<String> = emptyList(),
+    val publishedAtMs: Long = 0L
 ) {
     val isPhotoPost: Boolean
         get() = duration.equals("Photo", ignoreCase = true) ||

@@ -215,7 +215,14 @@ private fun FellowshipApp(
     var youtubeMessages by remember { mutableStateOf(YouTubeChannelSync.loadCachedMessages(context)) }
     var churchEvents by remember { mutableStateOf(ChurchEventStore.load(context)) }
     val messages = remember(cloudMessages, localUploads, youtubeMessages) {
-        (cloudMessages + localUploads + youtubeMessages).distinctBy { it.id }
+        val dateFmt = java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.US)
+        fun sortKey(m: MessageItem): Long {
+            if (m.publishedAtMs > 0L) return m.publishedAtMs
+            return runCatching { dateFmt.parse(m.date)?.time ?: 0L }.getOrDefault(0L)
+        }
+        (cloudMessages + localUploads + youtubeMessages)
+            .distinctBy { it.id }
+            .sortedByDescending { sortKey(it) }
     }
     var lastRecordingFile by remember { mutableStateOf<File?>(null) }
     var pendingAudience by remember { mutableStateOf("All") }
@@ -224,6 +231,11 @@ private fun FellowshipApp(
     var pendingPhotoTitle by remember { mutableStateOf("") }
     var pendingPhotoCaption by remember { mutableStateOf("") }
     var pendingPhotoAuthor by remember { mutableStateOf("") }
+    var pendingYtTitle by remember { mutableStateOf("") }
+    var pendingYtDesc by remember { mutableStateOf("") }
+    var pendingYtVisibility by remember { mutableStateOf("Public") }
+    var pendingYtKids by remember { mutableStateOf(false) }
+    var pendingYtTags by remember { mutableStateOf("") }
 
     fun pushToCloud(item: MessageItem, kind: String) {
         if (!CloudStorage.canUpload(context)) return
@@ -387,6 +399,50 @@ private fun FellowshipApp(
             selectedTab = NavTab.LIBRARY
             val label = if (uris.size > 1) "${uris.size} photos added to Library" else "Photo added to Library"
             Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val pickYouTubeVideoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val fullDesc = buildString {
+                if (pendingYtDesc.isNotBlank()) append(pendingYtDesc)
+                if (pendingYtTags.isNotBlank()) {
+                    if (isNotEmpty()) append("\n\n")
+                    append("Tags: ").append(pendingYtTags)
+                }
+            }
+            val clipText = buildString {
+                append(pendingYtTitle)
+                if (fullDesc.isNotBlank()) append("\n\n").append(fullDesc)
+            }
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("YouTube Upload", clipText))
+
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "video/*"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TITLE, pendingYtTitle)
+                putExtra(Intent.EXTRA_SUBJECT, pendingYtTitle)
+                putExtra(Intent.EXTRA_TEXT, fullDesc)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                setPackage("com.google.android.youtube")
+            }
+            val launched = runCatching {
+                context.startActivity(sendIntent)
+                true
+            }.getOrDefault(false)
+            if (!launched) {
+                sendIntent.setPackage(null)
+                runCatching { context.startActivity(Intent.createChooser(sendIntent, "Upload video to YouTube")) }
+            }
+            val kidsNote = if (pendingYtKids) "Yes" else "No"
+            Toast.makeText(
+                context,
+                "Details copied · Set Visibility: $pendingYtVisibility · Kids: $kidsNote",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -814,10 +870,13 @@ private fun FellowshipApp(
                 pickPhotoLauncher.launch("image/*")
             },
             onPickDocument = { pickDocLauncher.launch(arrayOf("application/pdf", "text/*", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "*/*")) },
-            onConnectYouTubeAccount = { acct ->
-                youtubeAccount = acct
-                prefs.edit().putString("youtube_account", acct).apply()
-                Toast.makeText(context, "Saved YouTube source: $acct", Toast.LENGTH_SHORT).show()
+            onUploadToYouTube = { title, desc, vis, kids, tags ->
+                pendingYtTitle = title
+                pendingYtDesc = desc
+                pendingYtVisibility = vis
+                pendingYtKids = kids
+                pendingYtTags = tags
+                pickYouTubeVideoLauncher.launch("video/*")
             },
             onSaveEvent = { title, host, speaker, location, date, time, schedule ->
                 churchEvents = ChurchEventStore.add(

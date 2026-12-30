@@ -35,7 +35,7 @@ fun UploadSheet(
     onPickPhoto: () -> Unit,
     onPickPhotoWithMeta: (title: String, caption: String, author: String) -> Unit = { _, _, _ -> onPickPhoto() },
     onPickDocument: () -> Unit,
-    onConnectYouTubeAccount: (String) -> Unit,
+    onUploadToYouTube: (title: String, description: String, visibility: String, madeForKids: Boolean, tags: String) -> Unit = { _, _, _, _, _ -> },
     onSetUploadMeta: (audience: String, isSeries: Boolean, seriesName: String) -> Unit = { _, _, _ -> },
     onSaveEvent: (title: String, host: String, speaker: String, location: String, date: String, time: String, schedule: String) -> Unit = { _, _, _, _, _, _, _ -> }
 ) {
@@ -243,33 +243,110 @@ fun UploadSheet(
             }
         }
     } else if (showYouTubeConnect) {
-        var accountInput by remember { mutableStateOf(youtubeAccountEmail ?: "") }
+        var ytTitle by remember { mutableStateOf("") }
+        var ytDescription by remember { mutableStateOf("") }
+        var ytVisibility by remember { mutableStateOf("Public") }
+        var ytMadeForKids by remember { mutableStateOf(false) }
+        var ytTags by remember { mutableStateOf("") }
         BottomSheet(
-            title = "Import from YouTube",
+            title = "Upload to YouTube",
             onDismiss = { showYouTubeConnect = false },
             rail = Ink.accent
         ) {
-            Column(modifier = Modifier.padding(vertical = 8.dp)) {
+            Column(
+                modifier = Modifier.padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
-                    text = "Paste a YouTube video link or connect your church channel to share recorded messages.",
+                    text = "Fill in YouTube's upload details, then pick the video to open YouTube Upload. Public videos sync automatically into Jehovah Ezer.",
                     style = Type.body
                 )
-                Spacer(Modifier.height(14.dp))
                 Field(
-                    value = accountInput,
-                    onValue = { accountInput = it },
-                    placeholder = "YouTube link, email, or @handle",
-                    leading = L.drawable.lucide_ic_link,
-                    onSubmit = {
-                        val cleaned = accountInput.trim()
-                        if (cleaned.isNotEmpty()) {
-                            commitMeta()
-                            onConnectYouTubeAccount(cleaned)
-                            onDismiss()
+                    value = ytTitle,
+                    onValue = { ytTitle = it },
+                    placeholder = "Video title (required)",
+                    leading = L.drawable.lucide_ic_video
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 92.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Ink.text.copy(alpha = 0.06f))
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    if (ytDescription.isEmpty()) {
+                        Text(
+                            text = "Description (scripture, speaker, church notes...)",
+                            style = Type.body.copy(color = Ink.faint)
+                        )
+                    }
+                    BasicTextField(
+                        value = ytDescription,
+                        onValueChange = { ytDescription = it },
+                        textStyle = Type.body.copy(color = Ink.text, lineHeight = 20.sp),
+                        cursorBrush = SolidColor(Ink.accent),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp)
+                    )
+                }
+                Text(
+                    text = "VISIBILITY",
+                    style = Type.overline.copy(color = Ink.accent, fontSize = 10.sp)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Public", "Unlisted", "Private").forEach { vis ->
+                        val active = ytVisibility == vis
+                        Tap(onClick = { ytVisibility = vis }, shape = RoundedCornerShape(50)) {
+                            Box(
+                                modifier = Modifier
+                                    .background(if (active) Ink.accent else Ink.text.copy(alpha = 0.08f))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = vis,
+                                    style = Type.meta.copy(
+                                        color = if (active) Ink.onAccent else Ink.text,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 12.5.sp
+                                    )
+                                )
+                            }
                         }
                     }
+                }
+                Text(
+                    text = "AUDIENCE (MADE FOR KIDS)",
+                    style = Type.overline.copy(color = Ink.accent, fontSize = 10.sp)
                 )
-                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(false to "No, not for kids", true to "Yes, made for kids").forEach { (flag, label) ->
+                        val active = ytMadeForKids == flag
+                        Tap(onClick = { ytMadeForKids = flag }, shape = RoundedCornerShape(50)) {
+                            Box(
+                                modifier = Modifier
+                                    .background(if (active) Ink.monoSelectedBg else Ink.text.copy(alpha = 0.08f))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = Type.meta.copy(
+                                        color = if (active) Ink.monoSelectedFg else Ink.text,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 12.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+                Field(
+                    value = ytTags,
+                    onValue = { ytTags = it },
+                    placeholder = "Tags (optional, comma-separated)"
+                )
+                Spacer(Modifier.height(4.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -277,21 +354,27 @@ fun UploadSheet(
                         .clip(RoundedCornerShape(10.dp))
                         .background(Ink.accent)
                         .clickable {
-                            commitMeta()
-                            val cleaned = accountInput.trim()
-                            if (cleaned.isNotEmpty()) {
-                                onConnectYouTubeAccount(cleaned)
+                            if (ytTitle.isNotBlank()) {
+                                commitMeta()
+                                showYouTubeConnect = false
+                                onDismiss()
+                                onUploadToYouTube(
+                                    ytTitle.trim(),
+                                    ytDescription.trim(),
+                                    ytVisibility,
+                                    ytMadeForKids,
+                                    ytTags.trim()
+                                )
                             }
-                            onDismiss()
                         },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Continue",
+                        text = "Choose video & open YouTube",
                         style = Type.label.copy(color = Ink.onAccent, fontWeight = FontWeight.Bold)
                     )
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
             }
         }
     } else {
@@ -455,8 +538,8 @@ fun UploadSheet(
                 }
             )
             SheetAction(
-                label = "Import from YouTube",
-                hint = if (youtubeAccountEmail.isNullOrBlank()) "Paste a video link or connect a church channel" else "Connected: $youtubeAccountEmail",
+                label = "Upload to YouTube",
+                hint = "Publish to your channel — auto-syncs to Home & Library",
                 icon = L.drawable.lucide_ic_upload,
                 onClick = {
                     commitMeta()

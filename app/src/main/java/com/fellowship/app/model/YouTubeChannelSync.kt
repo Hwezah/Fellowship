@@ -58,7 +58,8 @@ object YouTubeChannelSync {
                         thumbnailRes = R.drawable.demo_thumb_1,
                         description = o.optString("description", ""),
                         videoUrl = o.optString("videoUrl", "").ifBlank { null },
-                        isLocalDemo = false
+                        isLocalDemo = false,
+                        publishedAtMs = o.optLong("publishedAtMs", 0L)
                     )
                 )
             }
@@ -176,7 +177,8 @@ object YouTubeChannelSync {
                                     thumbnailRes = R.drawable.demo_thumb_1,
                                     description = description.ifBlank { "Published on $feedTitle" },
                                     videoUrl = "https://www.youtube.com/watch?v=$videoId",
-                                    isLocalDemo = false
+                                    isLocalDemo = false,
+                                    publishedAtMs = parseIsoMs(published)
                                 )
                             )
                         }
@@ -187,6 +189,17 @@ object YouTubeChannelSync {
             event = parser.next()
         }
         return feedTitle to items
+    }
+
+
+    private fun parseIsoMs(iso: String): Long {
+        if (iso.isBlank()) return 0L
+        return runCatching {
+            val inFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            inFmt.parse(iso.take(19))?.time ?: 0L
+        }.getOrDefault(0L)
     }
 
     private fun formatDate(iso: String): String {
@@ -218,6 +231,7 @@ object YouTubeChannelSync {
                     put("duration", m.duration)
                     put("description", m.description)
                     put("videoUrl", m.videoUrl.orEmpty())
+                    put("publishedAtMs", m.publishedAtMs)
                 }
             )
         }

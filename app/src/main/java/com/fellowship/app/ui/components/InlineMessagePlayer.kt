@@ -6,6 +6,10 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.view.Surface
 import android.view.TextureView
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Toast
 import com.fellowship.app.ui.theme.SettingsStore
 import androidx.compose.animation.AnimatedVisibility
@@ -144,7 +148,8 @@ fun InlineMessagePlayer(
     onExpand: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val hasRealVideo = !item.videoUrl.isNullOrBlank()
+    val youtubeId = remember(item.videoUrl) { extractYouTubeVideoId(item.videoUrl) }
+    val hasRealVideo = !item.videoUrl.isNullOrBlank() && youtubeId == null
     val fallbackDuration = remember(item.duration) { parseDurationSeconds(item.duration) }
 
     var playing by remember(item.id) { mutableStateOf(true) }
@@ -193,6 +198,87 @@ fun InlineMessagePlayer(
         onExpand()
     }
 
+    DisposableEffect(fullscreen) {
+        if (fullscreen) FullscreenVideoState.active = true
+        onDispose {
+            if (fullscreen) FullscreenVideoState.active = false
+        }
+    }
+
+    if (youtubeId != null) {
+        Box(modifier = modifier.background(Color.Black)) {
+            AndroidView(
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        setBackgroundColor(android.graphics.Color.BLACK)
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.mediaPlaybackRequiresUserGesture = false
+                        settings.cacheMode = WebSettings.LOAD_DEFAULT
+                        webChromeClient = WebChromeClient()
+                        webViewClient = WebViewClient()
+                        val embedHtml = """
+                            <!DOCTYPE html>
+                            <html>
+                              <head>
+                                <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+                                <style>
+                                  html, body { margin:0; padding:0; width:100%; height:100%; background:#000; overflow:hidden; }
+                                  iframe { width:100%; height:100%; border:0; }
+                                </style>
+                              </head>
+                              <body>
+                                <iframe
+                                  src="https://www.youtube-nocookie.com/embed/$youtubeId?autoplay=1&playsinline=1&rel=0&modestbranding=1"
+                                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                                  allowfullscreen>
+                                </iframe>
+                              </body>
+                            </html>
+                        """.trimIndent()
+                        loadDataWithBaseURL("https://www.youtube-nocookie.com", embedHtml, "text/html", "UTF-8", null)
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+            if (fullscreen) {
+                Tap(
+                    onClick = expandToFull,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(18.dp)
+                        .size(56.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.6f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Lc(icon = L.drawable.lucide_ic_chevron_left, tint = Color.White, size = 32.dp)
+                    }
+                }
+            } else {
+                Tap(
+                    onClick = expandToFull,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                ) {
+                    Lc(
+                        icon = L.drawable.lucide_ic_maximize,
+                        modifier = Modifier.padding(8.dp),
+                        tint = Color.White,
+                        size = 24.dp
+                    )
+                }
+            }
+        }
+        return
+    }
+
     LaunchedEffect(item.id) {
         InlineMessageSlot.claim(item.id) { pauseSelf() }
         if (!hasRealVideo) {
@@ -232,13 +318,6 @@ fun InlineMessagePlayer(
         if (seekFlash != 0) {
             delay(500L)
             seekFlash = 0
-        }
-    }
-
-    DisposableEffect(fullscreen) {
-        if (fullscreen) FullscreenVideoState.active = true
-        onDispose {
-            if (fullscreen) FullscreenVideoState.active = false
         }
     }
 

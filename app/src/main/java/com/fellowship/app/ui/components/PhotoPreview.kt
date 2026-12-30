@@ -40,6 +40,19 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
+
+/** Extracts an 11-character YouTube video ID from watch, youtu.be, shorts, or embed URLs. */
+fun extractYouTubeVideoId(url: String?): String? {
+    if (url.isNullOrBlank()) return null
+    val patterns = listOf(
+        Regex("(?:youtube\.com/watch\?.*v=|youtu\.be/|youtube\.com/embed/|youtube\.com/shorts/)([a-zA-Z0-9_-]{11})")
+    )
+    for (p in patterns) {
+        p.find(url)?.let { return it.groupValues[1] }
+    }
+    return null
+}
+
 private object PhotoMemoryCache {
     private val cache = object : LruCache<String, Bitmap>(32 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
@@ -134,6 +147,34 @@ fun CloudVideoThumbnail(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ytId = remember(videoUrl) { extractYouTubeVideoId(videoUrl) }
+    if (ytId != null) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(cornerRadius))
+                .clickable { onClick() },
+            contentAlignment = Alignment.Center
+        ) {
+            CloudPhotoImage(
+                urlOrPath = "https://i.ytimg.com/vi/$ytId/hqdefault.jpg",
+                contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .size(playButtonSize)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Lc(icon = L.drawable.lucide_ic_play, tint = Color.White, size = playButtonSize * 0.44f)
+            }
+        }
+        return
+    }
+
     val rawKey = videoUrl?.trim().orEmpty()
     val cacheKey = if (rawKey.isNotEmpty()) "vid:$rawKey" else ""
     var bitmap by remember(cacheKey) { mutableStateOf(if (cacheKey.isNotEmpty()) PhotoMemoryCache.get(cacheKey) else null) }
