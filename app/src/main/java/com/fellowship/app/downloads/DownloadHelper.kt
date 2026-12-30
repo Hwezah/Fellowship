@@ -44,6 +44,20 @@ data class FinishedDownload(
     val lastModified: Long
 )
 
+fun formatRelativeAge(timestampMs: Long): String {
+    val diff = (System.currentTimeMillis() - timestampMs).coerceAtLeast(0L)
+    val mins = diff / 60_000L
+    val hours = mins / 60L
+    val days = hours / 24L
+    return when {
+        days >= 30L -> "${days / 30L}mo ago"
+        days >= 1L -> "${days}d ago"
+        hours >= 1L -> "${hours}h ago"
+        mins >= 1L -> "${mins}m ago"
+        else -> "Just now"
+    }
+}
+
 fun formatBytes(b: Long): String {
     if (b <= 0L) return "0 B"
     val kb = b / 1024.0
@@ -66,6 +80,8 @@ object DownloadHelper {
     private const val PREFS = "fellowship_downloads"
     private const val KEY_IDS = "downloaded_ids"
     private const val MIN_FREE_BYTES = 30L * 1024 * 1024
+    const val FOLDER_NAME = "Jehovah Ezer"
+    fun folderDisplayPath(): String = "Downloads/$FOLDER_NAME"
 
     private val _active = MutableStateFlow<List<ActiveDownload>>(emptyList())
     val active: StateFlow<List<ActiveDownload>> = _active
@@ -88,7 +104,7 @@ object DownloadHelper {
 
     fun downloadsDir(context: Context): File {
         val pub = runCatching {
-            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Fellowship").apply { mkdirs() }
+            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FOLDER_NAME).apply { mkdirs() }
         }.getOrNull()
         return if (pub != null && pub.exists()) pub
         else (context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir).apply { mkdirs() }
@@ -199,7 +215,9 @@ object DownloadHelper {
     fun openFinished(context: Context, f: FinishedDownload) {
         val mime = when (f.ext.lowercase()) {
             "mp4", "mkv", "webm" -> "video/*"
-            "mp3", "m4a" -> "audio/*"
+            "mp3", "m4a", "wav", "ogg", "aac" -> "audio/*"
+            "jpg", "jpeg", "png", "webp" -> "image/*"
+            "pdf" -> "application/pdf"
             "txt" -> "text/plain"
             else -> "*/*"
         }
@@ -218,7 +236,9 @@ object DownloadHelper {
     fun shareFinished(context: Context, f: FinishedDownload) {
         val mime = when (f.ext.lowercase()) {
             "mp4", "mkv", "webm" -> "video/*"
-            "mp3", "m4a" -> "audio/*"
+            "mp3", "m4a", "wav", "ogg", "aac" -> "audio/*"
+            "jpg", "jpeg", "png", "webp" -> "image/*"
+            "pdf" -> "application/pdf"
             "txt" -> "text/plain"
             else -> "*/*"
         }
@@ -293,7 +313,7 @@ object DownloadHelper {
                 .setTitle("${item.title} (${format.ext.uppercase()})")
                 .setDescription("Downloading from ${item.speaker}")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Fellowship/$safeName")
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "$FOLDER_NAME/$safeName")
 
             val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val dmId = dm.enqueue(request)

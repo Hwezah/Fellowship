@@ -6,6 +6,7 @@ import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
@@ -372,10 +373,21 @@ private fun FellowshipApp(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            localUploads = LocalUploadsStore.addFromUri(context, uri, "Video", "mp4", pendingAudience, pendingIsSeries, pendingSeriesName)
-            localUploads.firstOrNull()?.let { pushToCloud(it, "Video") }
+            val mime = context.contentResolver.getType(uri).orEmpty()
+            val isAudio = mime.startsWith("audio/")
+            val kind = if (isAudio) "Audio" else "Video"
+            val ext = when {
+                mime.contains("mpeg") || mime.contains("mp3") -> "mp3"
+                mime.contains("wav") -> "wav"
+                mime.contains("ogg") -> "ogg"
+                mime.contains("aac") -> "aac"
+                isAudio -> "m4a"
+                else -> "mp4"
+            }
+            localUploads = LocalUploadsStore.addFromUri(context, uri, kind, ext, pendingAudience, pendingIsSeries, pendingSeriesName)
+            localUploads.firstOrNull()?.let { pushToCloud(it, kind) }
             selectedTab = NavTab.LIBRARY
-            Toast.makeText(context, "Added to Library → All messages", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "$kind added to Library → All messages", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -648,6 +660,7 @@ private fun FellowshipApp(
         val isLocalUpload = localUploads.any { it.id == sheetItem.id }
         val isDownloaded = downloadedIds.contains(sheetItem.id)
         val isCloudItem = cloudMessages.any { it.id == sheetItem.id }
+        val isYouTubeItem = sheetItem.id.startsWith("yt_") || youtubeMessages.any { it.id == sheetItem.id }
         BottomSheet(
             title = sheetItem.title,
             onDismiss = { actionMessage = null },
@@ -717,6 +730,25 @@ private fun FellowshipApp(
                         }
                         actionMessage = null
                         Toast.makeText(context, "Removed from your local library", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
+            if (isAdmin && isYouTubeItem) {
+                SheetAction(
+                    label = "Delete message (Admin only)",
+                    hint = "Removes from the app only — does not delete from your YouTube channel",
+                    icon = com.composables.icons.lucide.R.drawable.lucide_ic_trash_2,
+                    tint = Ink.danger,
+                    onClick = {
+                        val target = sheetItem
+                        actionMessage = null
+                        AdminLock.requireAdmin("Enter admin PIN to delete message") {
+                            youtubeMessages = YouTubeChannelSync.hideVideo(context, target.id)
+                            if (activeMessage?.id == target.id) {
+                                activeMessage = (cloudMessages + localUploads + youtubeMessages).firstOrNull()
+                            }
+                            Toast.makeText(context, "Removed from app (still on your YouTube channel)", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 )
             }

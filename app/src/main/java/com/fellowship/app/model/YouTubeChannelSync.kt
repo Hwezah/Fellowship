@@ -26,6 +26,18 @@ object YouTubeChannelSync {
     private const val KEY_CHANNEL_ID = "channel_id"
     private const val KEY_CHANNEL_TITLE = "channel_title"
     private const val KEY_CACHED_VIDEOS = "cached_videos_json"
+    private const val KEY_HIDDEN_IDS = "hidden_video_ids"
+
+    fun getHiddenIds(context: Context): Set<String> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet(KEY_HIDDEN_IDS, emptySet())?.toSet() ?: emptySet()
+
+    fun hideVideo(context: Context, id: String): List<MessageItem> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val hidden = (prefs.getStringSet(KEY_HIDDEN_IDS, emptySet())?.toSet() ?: emptySet()) + id
+        prefs.edit().putStringSet(KEY_HIDDEN_IDS, hidden).apply()
+        return loadCachedMessages(context)
+    }
 
     fun getSavedChannelInput(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_CHANNEL_INPUT, "") ?: ""
@@ -41,13 +53,16 @@ object YouTubeChannelSync {
     }
 
     fun loadCachedMessages(context: Context): List<MessageItem> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_CACHED_VIDEOS, null) ?: return emptyList()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val hidden = prefs.getStringSet(KEY_HIDDEN_IDS, emptySet())?.toSet() ?: emptySet()
+        val raw = prefs.getString(KEY_CACHED_VIDEOS, null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
             val list = ArrayList<MessageItem>(arr.length())
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
+                val vidId = o.getString("id")
+                if (hidden.contains(vidId)) continue
                 list.add(
                     MessageItem(
                         id = o.getString("id"),
@@ -82,8 +97,9 @@ object YouTubeChannelSync {
             val xml = httpGet(feedUrl)
             val (channelTitle, items) = parseAtomFeed(xml)
 
+            val hidden = getHiddenIds(context)
             saveCache(context, cleaned, channelId, channelTitle, items)
-            items
+            items.filterNot { hidden.contains(it.id) }
         }
     }
 

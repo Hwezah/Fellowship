@@ -27,7 +27,10 @@ import com.fellowship.app.R
 import com.fellowship.app.downloads.ActiveDownload
 import com.fellowship.app.downloads.DownloadHelper
 import com.fellowship.app.downloads.FinishedDownload
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import com.fellowship.app.downloads.formatBytes
+import com.fellowship.app.downloads.formatRelativeAge
 import com.fellowship.app.model.AdminLock
 import com.fellowship.app.model.AudienceGroups
 import com.fellowship.app.model.MessageItem
@@ -56,13 +59,14 @@ fun LibraryScreen(
     onDownloadOrShare: (MessageItem) -> Unit
 ) {
     val context = LocalContext.current
-    var tabIndex by remember { mutableIntStateOf(0) } // 0 = All, 1 = Saved, 2 = Downloads
+    var tabIndex by remember { mutableIntStateOf(0) } // 0 = All messages, 1 = Downloading, 2 = Local
     var groupFilter by remember { mutableStateOf("All") } // All, Men, Women, Marrieds, Youth, Children, Series
     val activeDownloads by DownloadHelper.active.collectAsState()
     val finishedDownloads by DownloadHelper.finished.collectAsState()
     var activeOptions by remember { mutableStateOf<ActiveDownload?>(null) }
     var finishedOptions by remember { mutableStateOf<FinishedDownload?>(null) }
     var infoMessage by remember { mutableStateOf<MessageItem?>(null) }
+    var deletingAllDownloads by remember { mutableStateOf(false) }
 
     val activeInlineIds = remember { mutableStateMapOf<String, Boolean>() }
     var fullscreenItem by remember { mutableStateOf<MessageItem?>(null) }
@@ -82,12 +86,11 @@ fun LibraryScreen(
         }
     }
 
-    val shown = remember(messages, downloadedIds, tabIndex, groupFilter) {
-        val baseList = if (tabIndex == 1) messages.filter { downloadedIds.contains(it.id) } else messages
+    val shown = remember(messages, groupFilter) {
         when (groupFilter) {
-            "All" -> baseList
-            "Series" -> baseList.filter { it.isSeries }
-            else -> baseList.filter { it.audience.equals(groupFilter, ignoreCase = true) }
+            "All" -> messages
+            "Series" -> messages.filter { it.isSeries }
+            else -> messages.filter { it.audience.equals(groupFilter, ignoreCase = true) }
         }
     }
 
@@ -112,13 +115,13 @@ fun LibraryScreen(
                 BarChoices(
                     options = listOf(
                         "All messages",
-                        "Saved (${downloadedIds.size})",
-                        "Downloads${if (activeDownloads.isNotEmpty()) " (${activeDownloads.size})" else ""}"
+                        "Downloading${if (activeDownloads.isNotEmpty()) " (${activeDownloads.size})" else ""}",
+                        "Local"
                     ),
                     selectedIndex = tabIndex,
                     onPick = { tabIndex = it }
                 )
-                if (tabIndex != 2) {
+                if (tabIndex == 0) {
                     Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier
@@ -154,10 +157,30 @@ fun LibraryScreen(
                 Spacer(Modifier.height(16.dp))
             }
 
-            if (tabIndex == 2) {
-                if (activeDownloads.isNotEmpty()) {
+            if (tabIndex == 1) {
+                if (activeDownloads.isEmpty()) {
                     item {
-                        Text("DOWNLOADING", style = Type.overline, modifier = Modifier.padding(bottom = 8.dp))
+                        Text(
+                            text = "Nothing downloading right now.",
+                            style = Type.body.copy(color = Ink.faint),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 24.dp, start = 16.dp, end = 16.dp)
+                        )
+                    }
+                } else {
+                    item {
+                        Text(
+                            text = "Downloading",
+                            style = Type.overline.copy(fontSize = 12.sp, color = Ink.muted),
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                        Text(
+                            text = "Swipe a row — right to pause or resume, left to remove",
+                            style = Type.meta.copy(color = Ink.faint, fontSize = 12.sp),
+                            modifier = Modifier.padding(bottom = 10.dp)
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -166,124 +189,223 @@ fun LibraryScreen(
                         ) {
                             DownloadBulkBtn("Pause All", R.drawable.ic_pause_bars) { DownloadHelper.pauseAll() }
                             DownloadBulkBtn("Resume All", L.drawable.lucide_ic_play) { DownloadHelper.resumeAll() }
-                            DownloadBulkBtn("Clear All", L.drawable.lucide_ic_trash_2) { DownloadHelper.clearActive(context) }
+                            DownloadBulkBtn("Delete All", L.drawable.lucide_ic_trash_2) { deletingAllDownloads = true }
                         }
                     }
-                    items(activeDownloads, key = { it.id }) { row ->
+                    items(activeDownloads, key = { "dl_" + it.id }) { row ->
                         val pct = (row.progress * 100f).toInt().coerceIn(0, 100)
+                        var dragTotal by remember(row.id) { mutableFloatStateOf(0f) }
+                        val statusText = row.error ?: buildString {
+                            append(if (row.paused) "Paused" else "Downloading")
+                            if (row.totalBytes > 0L) {
+                                append(" · ${formatBytes(row.downloadedBytes)} of ${formatBytes(row.totalBytes)}")
+                            } else {
+                                append(" · $pct%")
+                            }
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 10.dp)
+                                .padding(bottom = 8.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(Ink.surface).grain()
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                                .clickable { activeOptions = row }
+                                .pointerInput(row.id) {
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { dragTotal = 0f },
+                                        onHorizontalDrag = { _, dragAmount -> dragTotal += dragAmount },
+                                        onDragEnd = {
+                                            if (dragTotal > 120f) DownloadHelper.togglePause(row.id)
+                                            else if (dragTotal < -120f) DownloadHelper.cancel(context, row.id)
+                                            dragTotal = 0f
+                                        }
+                                    )
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            ProgressRing(progress = row.progress, size = 28.dp, strokeWidth = 3.dp, color = Ink.download)
+                            ProgressRing(
+                                progress = row.progress,
+                                size = 24.dp,
+                                strokeWidth = 2.6.dp,
+                                color = if (row.error != null) Ink.danger else Ink.download
+                            )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = row.title,
+                                        style = Type.label.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = row.format.ext.uppercase(),
+                                        style = Type.meta.copy(color = Ink.faint, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                    )
+                                }
+                                Spacer(Modifier.height(2.dp))
                                 Text(
-                                    row.title,
-                                    style = Type.label.copy(fontWeight = FontWeight.SemiBold),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    row.error ?: "${if (row.paused) "Paused" else "Downloading"} · $pct% · ${row.format.ext.uppercase()}" +
-                                        if (row.totalBytes > 0L) " · ${formatBytes(row.downloadedBytes)} / ${formatBytes(row.totalBytes)}" else "",
-                                    style = Type.meta.copy(color = if (row.error != null) Ink.warn else Ink.faint, fontSize = 12.sp),
+                                    text = statusText,
+                                    style = Type.meta.copy(
+                                        color = if (row.error != null) Ink.warn else Ink.faint,
+                                        fontSize = 12.sp
+                                    ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Spacer(Modifier.width(4.dp))
-                            Tap(onClick = { DownloadHelper.togglePause(row.id) }, shape = CircleShape, modifier = Modifier.size(34.dp)) {
+                            Tap(onClick = { DownloadHelper.togglePause(row.id) }, shape = CircleShape, modifier = Modifier.size(32.dp)) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Lc(if (row.paused) L.drawable.lucide_ic_play else R.drawable.ic_pause_bars, tint = Ink.text, size = 22.dp)
+                                    Lc(if (row.paused) L.drawable.lucide_ic_play else R.drawable.ic_pause_bars, tint = Ink.text, size = 19.dp)
                                 }
                             }
-                            Tap(onClick = { activeOptions = row }, shape = CircleShape, modifier = Modifier.size(34.dp)) {
+                            Tap(onClick = { activeOptions = row }, shape = CircleShape, modifier = Modifier.size(32.dp)) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Lc(L.drawable.lucide_ic_ellipsis_vertical, tint = Ink.muted, size = 22.dp)
+                                    Lc(L.drawable.lucide_ic_ellipsis_vertical, tint = Ink.muted, size = 19.dp)
                                 }
                             }
-                            Tap(onClick = { DownloadHelper.cancel(context, row.id) }, shape = CircleShape, modifier = Modifier.size(34.dp)) {
+                            Tap(onClick = { DownloadHelper.cancel(context, row.id) }, shape = CircleShape, modifier = Modifier.size(32.dp)) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Lc(L.drawable.lucide_ic_x, tint = Ink.muted, size = 22.dp)
+                                    Lc(L.drawable.lucide_ic_x, tint = Ink.muted, size = 19.dp)
                                 }
                             }
                         }
                     }
                 }
-
-                if (finishedDownloads.isNotEmpty()) {
+            } else if (tabIndex == 2) {
+                if (finishedDownloads.isEmpty()) {
                     item {
-                        Spacer(Modifier.height(10.dp))
-                        Text("FINISHED", style = Type.overline, modifier = Modifier.padding(bottom = 10.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 24.dp, start = 16.dp, end = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "Nothing saved on this phone yet.",
+                                style = Type.body.copy(color = Ink.faint),
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = DownloadHelper.folderDisplayPath(),
+                                style = Type.meta.copy(color = Ink.muted, fontSize = 12.sp),
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
-                    items(finishedDownloads, key = { it.file.absolutePath }) { f ->
-                        val icon = when (f.ext.lowercase()) {
-                            "mp4", "mkv", "webm" -> L.drawable.lucide_ic_film
-                            "mp3", "m4a" -> L.drawable.lucide_ic_music
-                            "txt" -> L.drawable.lucide_ic_file_text
-                            else -> R.drawable.ic_arrow_up_right
+                } else {
+                    item {
+                        val totalSize = finishedDownloads.sumOf { it.sizeBytes }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "On this phone  ·  ${formatBytes(totalSize)}",
+                                style = Type.overline.copy(fontSize = 12.sp, color = Ink.muted)
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = DownloadHelper.folderDisplayPath(),
+                                style = Type.meta.copy(color = Ink.faint, fontSize = 11.sp)
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = "Swipe a file — right to play, left to delete",
+                                style = Type.meta.copy(color = Ink.faint, fontSize = 12.sp)
+                            )
+                        }
+                    }
+                    items(finishedDownloads, key = { "loc_" + it.file.absolutePath }) { f ->
+                        val extLower = f.ext.lowercase()
+                        val isMedia = extLower in setOf("mp4", "mkv", "webm", "avi", "mov", "mp3", "m4a", "wav", "ogg", "aac")
+                        val icon = when (extLower) {
+                            "mp4", "mkv", "webm", "avi", "mov" -> L.drawable.lucide_ic_film
+                            "mp3", "m4a", "wav", "ogg", "aac" -> L.drawable.lucide_ic_music
+                            "jpg", "jpeg", "png", "webp" -> L.drawable.lucide_ic_image
+                            else -> L.drawable.lucide_ic_file_text
+                        }
+                        var dragTotal by remember(f.file.absolutePath) { mutableFloatStateOf(0f) }
+                        val playOrOpen: () -> Unit = {
+                            if (isMedia) {
+                                fullscreenItem = MessageItem(
+                                    id = "local_${f.file.absolutePath.hashCode()}",
+                                    title = f.name,
+                                    speaker = "Downloaded offline",
+                                    date = DownloadHelper.folderDisplayPath(),
+                                    duration = f.ext,
+                                    thumbnailRes = com.fellowship.app.R.drawable.demo_thumb_1,
+                                    description = "Playing from ${DownloadHelper.folderDisplayPath()}/${f.file.name}",
+                                    videoUrl = f.file.toURI().toString()
+                                )
+                            } else {
+                                DownloadHelper.openFinished(context, f)
+                            }
                         }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 10.dp)
+                                .padding(bottom = 8.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(Ink.surface).grain()
-                                .clickable { DownloadHelper.openFinished(context, f) }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                                .clickable { playOrOpen() }
+                                .pointerInput(f.file.absolutePath) {
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { dragTotal = 0f },
+                                        onHorizontalDrag = { _, dragAmount -> dragTotal += dragAmount },
+                                        onDragEnd = {
+                                            if (dragTotal > 120f) playOrOpen()
+                                            else if (dragTotal < -120f) DownloadHelper.deleteFinished(context, f.file)
+                                            dragTotal = 0f
+                                        }
+                                    )
+                                }
+                                .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Ink.text.copy(alpha = 0.08f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Lc(icon, tint = Ink.text, size = 22.dp)
+                            Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                                Lc(icon, tint = Color(0xFFFF8C00), size = 24.dp)
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    f.name,
-                                    style = Type.label.copy(fontWeight = FontWeight.SemiBold),
+                                    text = f.name,
+                                    style = Type.label.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
-                                    "${f.ext} · ${formatBytes(f.sizeBytes)}",
-                                    style = Type.meta.copy(color = Ink.faint, fontSize = 12.sp)
+                                    text = "${formatBytes(f.sizeBytes)}  ·  ${formatRelativeAge(f.lastModified)}",
+                                    style = Type.meta.copy(color = Ink.faint, fontSize = 12.sp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
+                            }
+                            Tap(onClick = { playOrOpen() }, shape = CircleShape, modifier = Modifier.size(34.dp)) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Lc(
+                                        if (isMedia) L.drawable.lucide_ic_play else R.drawable.ic_arrow_up_right,
+                                        tint = Ink.text,
+                                        size = if (isMedia) 20.dp else 24.dp
+                                    )
+                                }
                             }
                             Tap(onClick = { finishedOptions = f }, shape = CircleShape, modifier = Modifier.size(34.dp)) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Lc(L.drawable.lucide_ic_ellipsis_vertical, tint = Ink.muted, size = 22.dp)
+                                    Lc(L.drawable.lucide_ic_ellipsis_vertical, tint = Ink.muted, size = 20.dp)
                                 }
                             }
-                        }
-                    }
-                }
-
-                if (activeDownloads.isEmpty() && finishedDownloads.isEmpty()) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Ink.surface).grain()
-                                .padding(22.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Nothing downloaded yet. Tap the download icon on any message to save video, audio, or notes here.",
-                                style = Type.body.copy(color = Ink.muted)
-                            )
                         }
                     }
                 }
@@ -574,6 +696,30 @@ fun LibraryScreen(
             }
         }
 
+        if (deletingAllDownloads) {
+            BottomSheet(
+                title = "Delete all ${activeDownloads.size} downloads?",
+                onDismiss = { deletingAllDownloads = false },
+                contentPadding = 0.dp
+            ) {
+                SheetAction(
+                    label = "Stop and delete all",
+                    hint = "Finished files stay in ${DownloadHelper.folderDisplayPath()}",
+                    icon = L.drawable.lucide_ic_trash_2,
+                    tint = Ink.danger,
+                    onClick = {
+                        DownloadHelper.clearActive(context)
+                        deletingAllDownloads = false
+                    }
+                )
+                SheetAction(
+                    label = "Keep downloading",
+                    icon = R.drawable.ic_download,
+                    onClick = { deletingAllDownloads = false }
+                )
+            }
+        }
+
         finishedOptions?.let { f ->
             val isMedia = f.ext.lowercase() in setOf("mp4", "mkv", "webm", "mp3", "m4a")
             BottomSheet(title = f.name, onDismiss = { finishedOptions = null }, contentPadding = 0.dp) {
@@ -587,7 +733,7 @@ fun LibraryScreen(
                                 id = "local_${f.file.absolutePath.hashCode()}",
                                 title = f.name,
                                 speaker = "Downloaded offline",
-                                date = "Downloads/Fellowship",
+                                date = DownloadHelper.folderDisplayPath(),
                                 duration = f.ext,
                                 thumbnailRes = com.fellowship.app.R.drawable.demo_thumb_1,
                                 description = "Playing from local storage (${f.file.name}).",

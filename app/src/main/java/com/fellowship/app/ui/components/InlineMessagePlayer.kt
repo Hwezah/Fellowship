@@ -217,26 +217,13 @@ fun InlineMessagePlayer(
                         settings.cacheMode = WebSettings.LOAD_DEFAULT
                         webChromeClient = WebChromeClient()
                         webViewClient = WebViewClient()
-                        val embedHtml = """
-                            <!DOCTYPE html>
-                            <html>
-                              <head>
-                                <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
-                                <style>
-                                  html, body { margin:0; padding:0; width:100%; height:100%; background:#000; overflow:hidden; }
-                                  iframe { width:100%; height:100%; border:0; }
-                                </style>
-                              </head>
-                              <body>
-                                <iframe
-                                  src="https://www.youtube-nocookie.com/embed/$youtubeId?autoplay=1&playsinline=1&rel=0&modestbranding=1"
-                                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                                  allowfullscreen>
-                                </iframe>
-                              </body>
-                            </html>
-                        """.trimIndent()
-                        loadDataWithBaseURL("https://www.youtube-nocookie.com", embedHtml, "text/html", "UTF-8", null)
+                        settings.loadWithOverviewMode = true
+                        settings.useWideViewPort = true
+                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                        setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+                        val embedUrl = "https://www.youtube.com/embed/$youtubeId?playsinline=1&rel=0&modestbranding=1&autoplay=1"
+                        val headers = mapOf("Referer" to "https://www.youtube.com")
+                        loadUrl(embedUrl, headers)
                     }
                 },
                 modifier = Modifier.fillMaxSize()
