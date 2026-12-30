@@ -134,14 +134,6 @@ fun BottomSheet(
                     .heightIn(max = maxHeight)
                     .offset { IntOffset(0, dragOffset.roundToInt()) }
                     .nestedScroll(nestedScroll)
-                    .draggable(
-                        state = dragState,
-                        orientation = Orientation.Vertical,
-                        onDragStopped = {
-                            if (dragOffset > dismissThresholdPx) onDismiss()
-                            else dragOffset = 0f
-                        }
-                    )
                     .clip(shape)
                     .background(SHEET_FACE)
                     .then(
@@ -157,6 +149,19 @@ fun BottomSheet(
                     .navigationBarsPadding()
                     .padding(bottom = 12.dp)
             ) {
+                // Grab handle + title act as swipe-to-dismiss header so body scrolls freely
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .draggable(
+                            state = dragState,
+                            orientation = Orientation.Vertical,
+                            onDragStopped = {
+                                if (dragOffset > dismissThresholdPx) onDismiss()
+                                else dragOffset = 0f
+                            }
+                        )
+                ) {
                 // Grab handle (36.dp x 4.dp)
                 Box(
                     modifier = Modifier
@@ -225,15 +230,15 @@ fun BottomSheet(
                     }
                 }
 
-                if (contentPadding > 0.dp) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = contentPadding)
-                    ) {
-                        content()
-                    }
-                } else {
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = contentPadding)
+                ) {
                     content()
                 }
             }
@@ -281,7 +286,7 @@ fun <T> Sheet(
                 )
             }
             else -> {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Column() {
                     options.forEach { opt ->
                         val isSelected = selected != null && opt.value == selected
                         Row(

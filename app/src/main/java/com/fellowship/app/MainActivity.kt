@@ -40,6 +40,7 @@ import com.fellowship.app.ui.components.Lc
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
@@ -618,20 +619,19 @@ private fun FellowshipApp(
                     actionMessage = null
                 }
             )
-            MediaFormat.entries.forEach { fmt ->
-                SheetAction(
-                    label = "Download ${fmt.label}",
-                    hint = if (fmt == MediaFormat.VIDEO_MP4) "${fmt.hint} · ${if (settings.dataSaver) settings.dataSaverResolution + " (Data Saver)" else settings.downloadResolution}" else fmt.hint,
-                    icon = com.fellowship.app.R.drawable.ic_download,
-                    tint = Ink.text,
-                    onClick = {
-                        DownloadHelper.downloadMessage(context, sheetItem, fmt, if (settings.dataSaver) settings.dataSaverResolution else settings.downloadResolution) { id ->
-                            downloadedIds = downloadedIds + id
-                        }
-                        actionMessage = null
+            SheetAction(
+                label = if (isDownloaded) "Downloaded locally" else "Download",
+                hint = if (sheetItem.duration.equals("Photo", ignoreCase = true)) "Save a copy to your phone" else "Save offline (${if (settings.dataSaver) settings.dataSaverResolution + " Data Saver" else settings.downloadResolution})",
+                icon = if (isDownloaded) com.composables.icons.lucide.R.drawable.lucide_ic_check else com.fellowship.app.R.drawable.ic_download,
+                tint = if (isDownloaded) Ink.download else Ink.text,
+                onClick = {
+                    val fmt = if (sheetItem.duration.equals("Photo", ignoreCase = true)) MediaFormat.NOTES_TXT else MediaFormat.VIDEO_MP4
+                    DownloadHelper.downloadMessage(context, sheetItem, fmt, if (settings.dataSaver) settings.dataSaverResolution else settings.downloadResolution) { id ->
+                        downloadedIds = downloadedIds + id
                     }
-                )
-            }
+                    actionMessage = null
+                }
+            )
             if (isLocalUpload || isDownloaded) {
                 SheetAction(
                     label = "Delete from my library",

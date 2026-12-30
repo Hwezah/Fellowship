@@ -25,7 +25,7 @@ import com.fellowship.app.ui.theme.grain
 
 /**
  * Modern AMOLED role selector tailored to Jehovah Ezer's WatchHub-inspired aesthetic.
- * Two focused choices: Admin (PIN/password protected) and Guest (browse, read, local library).
+ * Two full-width horizontal row cards: Admin (PIN/password protected) and Guest.
  */
 @Composable
 fun RolePickerScreen(
@@ -86,36 +86,36 @@ fun RolePickerScreen(
 
             Spacer(Modifier.height(34.dp))
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Admin role card
-                Column(
+                // Admin horizontal row
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(22.dp))
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
                         .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF241113), Color(0xFF140D0E))
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF281214), Color(0xFF150E0F))
                             )
                         )
                         .border(
                             width = 1.dp,
-                            color = Ink.accent.copy(alpha = 0.35f),
-                            shape = RoundedCornerShape(22.dp)
+                            color = Ink.accent.copy(alpha = 0.38f),
+                            shape = RoundedCornerShape(10.dp)
                         )
                         .clickable { onSelectAdmin() }
-                        .padding(horizontal = 16.dp, vertical = 26.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(horizontal = 18.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        modifier = Modifier.size(78.dp),
+                        modifier = Modifier.size(62.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(78.dp)
+                                .size(62.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF42191C)),
                             contentAlignment = Alignment.Center
@@ -123,13 +123,13 @@ fun RolePickerScreen(
                             Lc(
                                 icon = L.drawable.lucide_ic_user,
                                 tint = Color(0xFFFFD8DB),
-                                size = 34.dp
+                                size = 28.dp
                             )
                         }
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .size(28.dp)
+                                .size(24.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF161011))
                                 .border(1.5.dp, Color(0xFF42191C), CircleShape),
@@ -138,48 +138,54 @@ fun RolePickerScreen(
                             Lc(
                                 icon = L.drawable.lucide_ic_lock,
                                 tint = Color.White,
-                                size = 14.dp
+                                size = 12.dp
                             )
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        text = "Admin",
-                        style = Type.title.copy(
-                            color = Ink.text,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold
+                    Spacer(Modifier.width(16.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Admin",
+                            style = Type.title.copy(
+                                color = Ink.text,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         )
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Upload & manage",
-                        style = Type.meta.copy(
-                            color = Ink.muted,
-                            fontSize = 12.sp
-                        ),
-                        textAlign = TextAlign.Center
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "Upload, edit & manage",
+                            style = Type.meta.copy(
+                                color = Ink.muted,
+                                fontSize = 13.sp
+                            )
+                        )
+                    }
+                    Lc(
+                        icon = L.drawable.lucide_ic_chevron_right,
+                        tint = Ink.muted,
+                        size = 22.dp
                     )
                 }
 
-                // Guest role card
-                Column(
+                // Guest horizontal row
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(22.dp))
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
                         .background(Ink.surface)
                         .border(
                             width = 1.dp,
                             color = Ink.text.copy(alpha = 0.08f),
-                            shape = RoundedCornerShape(22.dp)
+                            shape = RoundedCornerShape(10.dp)
                         )
                         .clickable { onSelectGuest() }
-                        .padding(horizontal = 16.dp, vertical = 26.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(horizontal = 18.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(78.dp)
+                            .size(62.dp)
                             .clip(CircleShape)
                             .background(Color(0xFF282C33)),
                         contentAlignment = Alignment.Center
@@ -187,26 +193,32 @@ fun RolePickerScreen(
                         Lc(
                             icon = L.drawable.lucide_ic_user,
                             tint = Color(0xFFB4BCC8),
-                            size = 36.dp
+                            size = 30.dp
                         )
                     }
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        text = "Guest",
-                        style = Type.title.copy(
-                            color = Ink.text,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold
+                    Spacer(Modifier.width(16.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Guest",
+                            style = Type.title.copy(
+                                color = Ink.text,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         )
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Watch & read",
-                        style = Type.meta.copy(
-                            color = Ink.muted,
-                            fontSize = 12.sp
-                        ),
-                        textAlign = TextAlign.Center
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "Watch, read & save locally",
+                            style = Type.meta.copy(
+                                color = Ink.muted,
+                                fontSize = 13.sp
+                            )
+                        )
+                    }
+                    Lc(
+                        icon = L.drawable.lucide_ic_chevron_right,
+                        tint = Ink.muted,
+                        size = 22.dp
                     )
                 }
             }

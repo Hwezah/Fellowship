@@ -55,6 +55,7 @@ import com.fellowship.app.model.MessageItem
 import com.fellowship.app.ui.components.BarChoices
 import com.fellowship.app.ui.components.BottomSheet
 import com.fellowship.app.ui.components.Field
+import com.fellowship.app.ui.components.CloudPhotoImage
 import com.fellowship.app.ui.components.InlineMessagePlayer
 import com.fellowship.app.ui.components.Lc
 import com.fellowship.app.ui.components.SheetAction
@@ -208,25 +209,17 @@ fun HomeScreen(
                     )
                 }
             } else {
-                val latestPhotoBitmap: ImageBitmap? = remember(latestMessage.id, latestMessage.videoUrl, latestMessage.duration) {
-                    if (!latestMessage.duration.equals("Photo", ignoreCase = true)) null
-                    else {
-                        val path = latestMessage.videoUrl?.let { android.net.Uri.parse(it).path }
-                        if (path.isNullOrBlank()) null
-                        else runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
-                    }
-                }
+                val isLatestPhoto = latestMessage.duration.equals("Photo", ignoreCase = true)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
                         .clip(RoundedCornerShape(10.dp))
                 ) {
-                    if (latestPhotoBitmap != null) {
-                        Image(
-                            bitmap = latestPhotoBitmap,
+                    if (isLatestPhoto) {
+                        CloudPhotoImage(
+                            urlOrPath = latestMessage.videoUrl,
                             contentDescription = latestMessage.title,
-                            contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clickable { onOpenMessage(latestMessage) }

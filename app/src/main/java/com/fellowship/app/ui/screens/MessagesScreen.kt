@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.R as L
 import com.fellowship.app.R
 import com.fellowship.app.model.MessageItem
+import com.fellowship.app.ui.components.CloudPhotoImage
 import com.fellowship.app.ui.components.InlineMessagePlayer
 import com.fellowship.app.ui.components.InlineMessageSlot
 import com.fellowship.app.ui.components.Lc
@@ -91,6 +92,14 @@ fun MessagesScreen(
                             onExpand = { fullscreenItem = activeMessage }
                         )
                     }
+                } else if (activeMessage.duration.equals("Photo", ignoreCase = true)) {
+                    CloudPhotoImage(
+                        urlOrPath = activeMessage.videoUrl,
+                        contentDescription = activeMessage.title,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                    )
                 } else {
                     VideoThumbnailCard(
                         thumbnailRes = activeMessage.thumbnailRes,
@@ -182,6 +191,14 @@ fun MessagesScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     onExpand = { fullscreenItem = item }
                                 )
+                            } else if (item.duration.equals("Photo", ignoreCase = true)) {
+                                CloudPhotoImage(
+                                    urlOrPath = item.videoUrl,
+                                    contentDescription = item.title,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clickable { onSelectMessage(item) }
+                                )
                             } else {
                                 VideoThumbnailCard(
                                     thumbnailRes = item.thumbnailRes,
@@ -260,13 +277,23 @@ fun MessagesScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(modifier = Modifier.width(136.dp)) {
-                                VideoThumbnailCard(
-                                    thumbnailRes = item.thumbnailRes,
-                                    playButtonSize = 36.dp,
-                                    cornerRadius = 10.dp,
-                                    onClick = { onSelectMessage(item) }
-                                )
+                            Box(modifier = Modifier.width(136.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))) {
+                                if (item.duration.equals("Photo", ignoreCase = true)) {
+                                    CloudPhotoImage(
+                                        urlOrPath = item.videoUrl,
+                                        contentDescription = item.title,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clickable { onSelectMessage(item) }
+                                    )
+                                } else {
+                                    VideoThumbnailCard(
+                                        thumbnailRes = item.thumbnailRes,
+                                        playButtonSize = 36.dp,
+                                        cornerRadius = 10.dp,
+                                        onClick = { onSelectMessage(item) }
+                                    )
+                                }
                             }
                             Spacer(Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {

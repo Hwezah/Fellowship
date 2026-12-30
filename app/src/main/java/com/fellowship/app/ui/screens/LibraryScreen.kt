@@ -33,6 +33,7 @@ import com.fellowship.app.model.AudienceGroups
 import com.fellowship.app.model.MessageItem
 import com.fellowship.app.ui.components.BarChoices
 import com.fellowship.app.ui.components.BottomSheet
+import com.fellowship.app.ui.components.CloudPhotoImage
 import com.fellowship.app.ui.components.InlineMessagePlayer
 import com.fellowship.app.ui.components.InlineMessageSlot
 import com.fellowship.app.ui.components.Lc
@@ -324,6 +325,14 @@ fun LibraryScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     onExpand = { fullscreenItem = item }
                                 )
+                            } else if (item.duration.equals("Photo", ignoreCase = true)) {
+                                CloudPhotoImage(
+                                    urlOrPath = item.videoUrl,
+                                    contentDescription = item.title,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clickable { onOpenMessage(item) }
+                                )
                             } else {
                                 VideoThumbnailCard(
                                     thumbnailRes = item.thumbnailRes,
@@ -429,13 +438,23 @@ fun LibraryScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(modifier = Modifier.width(150.dp)) {
-                                VideoThumbnailCard(
-                                    thumbnailRes = item.thumbnailRes,
-                                    playButtonSize = 36.dp,
-                                    cornerRadius = 10.dp,
-                                    onClick = { onOpenMessage(item) }
-                                )
+                            Box(modifier = Modifier.width(150.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))) {
+                                if (item.duration.equals("Photo", ignoreCase = true)) {
+                                    CloudPhotoImage(
+                                        urlOrPath = item.videoUrl,
+                                        contentDescription = item.title,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clickable { onOpenMessage(item) }
+                                    )
+                                } else {
+                                    VideoThumbnailCard(
+                                        thumbnailRes = item.thumbnailRes,
+                                        playButtonSize = 36.dp,
+                                        cornerRadius = 10.dp,
+                                        onClick = { onOpenMessage(item) }
+                                    )
+                                }
                             }
                             Spacer(Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
