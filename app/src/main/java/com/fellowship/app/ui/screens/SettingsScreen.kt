@@ -52,6 +52,7 @@ private enum class SettingsPanel(val title: String) {
     ACCOUNT("Account"),
     YOUTUBE("YouTube Channel"),
     CLOUD("Cloud Storage"),
+    ADMIN("Admin"),
     ADMIN_LOCK("Admin Lock"),
     APPEARANCE("Appearance"),
     HOME("Home screen"),
@@ -71,6 +72,8 @@ private data class SettingsEntryItem(
 fun SettingsScreen(
     settings: AppSettings,
     youtubeAccount: String?,
+    isAdmin: Boolean = false,
+    onSetAdmin: (Boolean) -> Unit = {},
     onYouTubeSynced: (List<com.fellowship.app.model.MessageItem>) -> Unit = {},
     onCloudSynced: (List<com.fellowship.app.model.MessageItem>) -> Unit = {},
     onUpdateSettings: (AppSettings) -> Unit,
@@ -163,9 +166,9 @@ fun SettingsScreen(
                 ),
                 SettingsEntryItem(
                     L.drawable.lucide_ic_lock,
-                    "Admin Lock",
-                    if (AdminLock.isEnabled()) "Locked · Protects uploads & deletes" else "Off · Protect uploads & deletes",
-                    SettingsPanel.ADMIN_LOCK
+                    "Admin",
+                    if (isAdmin) "Admin mode active · Upload & manage" else "Guest mode · Enter lock to unlock Admin",
+                    SettingsPanel.ADMIN
                 )
             )
             val group2 = listOf(
@@ -438,7 +441,52 @@ fun SettingsScreen(
                     }
                 }
                 SettingsPanel.APPEARANCE -> AppearancePanel(settings, onUpdateSettings)
-                SettingsPanel.ADMIN_LOCK -> {
+                SettingsPanel.ADMIN, SettingsPanel.ADMIN_LOCK -> {
+                    Section(
+                        title = "Admin mode",
+                        hint = if (isAdmin) {
+                            "Unlocked on this device — you can upload, edit, and manage church content."
+                        } else {
+                            "Currently in Guest mode. Enter the admin lock to unlock Admin mode on this device only."
+                        }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isAdmin) Ink.surface else Ink.accent)
+                                .clickable {
+                                    if (isAdmin) {
+                                        AdminLock.relock()
+                                        onSetAdmin(false)
+                                        Toast.makeText(context, "Returned to Guest mode", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        AdminLock.requireAdmin("Enter admin password or PIN") {
+                                            onSetAdmin(true)
+                                            Toast.makeText(context, "Admin mode unlocked", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                if (isAdmin) "Lock Admin mode" else "Unlock Admin mode",
+                                style = Type.meta.copy(
+                                    color = if (isAdmin) Ink.text else Ink.onAccent,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
+                    }
+                    if (!isAdmin) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Admin Lock settings appear here once Admin mode is unlocked.",
+                            style = Type.meta.copy(color = Ink.faint)
+                        )
+                    } else {
                     var pinDraft by remember { mutableStateOf("") }
                     var passDraft by remember { mutableStateOf("") }
                     var lockEnabled by remember { mutableStateOf(AdminLock.isEnabled()) }
@@ -613,6 +661,7 @@ fun SettingsScreen(
                                 Text("Lock now", style = Type.meta.copy(color = Ink.text, fontWeight = FontWeight.SemiBold))
                             }
                         }
+                    }
                     }
                 }
                 SettingsPanel.HOME -> {

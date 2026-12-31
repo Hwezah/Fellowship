@@ -81,7 +81,6 @@ import com.fellowship.app.ui.screens.HomeScreen
 import com.fellowship.app.ui.screens.LibraryScreen
 import com.fellowship.app.ui.screens.SearchScreen
 import com.fellowship.app.ui.screens.MessagesScreen
-import com.fellowship.app.ui.screens.RolePickerScreen
 import com.fellowship.app.ui.screens.SettingsScreen
 import com.fellowship.app.ui.screens.PrepScreen
 import com.fellowship.app.ui.screens.UploadSheet
@@ -283,7 +282,7 @@ private fun FellowshipApp(
     var isPrepOpen by remember { mutableStateOf(false) }
     var addDevotionTrigger by remember { mutableIntStateOf(0) }
     var showEntrySplash by rememberSaveable { mutableStateOf(true) }
-    var selectedRole by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedRole by rememberSaveable { mutableStateOf("GUEST") }
     val isAdmin = selectedRole == "ADMIN"
     LaunchedEffect(Unit) {
         if (showEntrySplash) {
@@ -555,6 +554,8 @@ private fun FellowshipApp(
                     SettingsScreen(
                         settings = settings,
                         youtubeAccount = youtubeAccount,
+                        isAdmin = isAdmin,
+                        onSetAdmin = { active -> selectedRole = if (active) "ADMIN" else "GUEST" },
                         onYouTubeSynced = { pulled -> youtubeMessages = pulled },
                         onCloudSynced = { pulled -> cloudMessages = pulled },
                         onUpdateSettings = onUpdateSettings,
@@ -630,19 +631,6 @@ private fun FellowshipApp(
         }
     }
 
-    if (!showEntrySplash && selectedRole == null) {
-        RolePickerScreen(
-            onSelectAdmin = {
-                AdminLock.requireAdmin("Enter admin password or PIN") {
-                    selectedRole = "ADMIN"
-                }
-            },
-            onSelectGuest = {
-                AdminLock.relock()
-                selectedRole = "GUEST"
-            }
-        )
-    }
 
     AnimatedVisibility(
         visible = showEntrySplash,
