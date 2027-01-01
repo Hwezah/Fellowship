@@ -231,20 +231,27 @@ fun SettingsScreen(
                         title = "Jehovah Ezer Account",
                         hint = if (signedInEmail == null) "Sign in to sync messages, notes, and saved Bible verses." else "Signed in as $signedInEmail"
                     ) {
+                        val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+                        val isPortraitPhone = cfg.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT && cfg.smallestScreenWidthDp < 600
                         Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Ink.accent)
-                                .clickable {
-                                    if (signedInEmail == null) showAuthSheet = true
-                                    else signedInEmail = null
-                                }
-                                .padding(horizontal = 20.dp, vertical = 12.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = if (isPortraitPhone) Alignment.Center else Alignment.CenterStart
                         ) {
-                            Text(
-                                text = if (signedInEmail == null) "Sign in / Create account" else "Sign out",
-                                style = Type.label.copy(color = Ink.onAccent, fontWeight = FontWeight.Bold)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Ink.accent)
+                                    .clickable {
+                                        if (signedInEmail == null) showAuthSheet = true
+                                        else signedInEmail = null
+                                    }
+                                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = if (signedInEmail == null) "Sign in / Create account" else "Sign out",
+                                    style = Type.label.copy(color = Ink.onAccent, fontWeight = FontWeight.Bold)
+                                )
+                            }
                         }
                     }
                     if (!youtubeAccount.isNullOrBlank()) {

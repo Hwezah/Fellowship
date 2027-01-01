@@ -60,6 +60,7 @@ enum class NavTab {
     HOME,
     LIBRARY,
     BIBLE,
+    GIVE,
     SEARCH,
     MESSAGES
 }
@@ -738,6 +739,7 @@ fun FellowshipBottomNav(
     val activeHome = !isSettingsOpen && selectedTab == NavTab.HOME
     val activeLib = !isSettingsOpen && (selectedTab == NavTab.LIBRARY || selectedTab == NavTab.MESSAGES)
     val activeBible = !isSettingsOpen && selectedTab == NavTab.BIBLE
+    val activeGive = !isSettingsOpen && selectedTab == NavTab.GIVE
 
     when {
         isGradient -> {
@@ -757,6 +759,7 @@ fun FellowshipBottomNav(
                     NavIconSlot(activeLib, L.drawable.lucide_ic_library, Color.Transparent, activeTint, false, big = true) { onSelectTab(NavTab.LIBRARY) }
                     if (showUpload) NavIconSlot(false, L.drawable.lucide_ic_plus, Color.Transparent, activeTint, false, big = true) { onOpenUpload() }
                     NavIconSlot(activeBible, R.drawable.ic_bible_flat, Color.Transparent, activeTint, false, big = true) { onSelectTab(NavTab.BIBLE) }
+                    if (!showUpload) NavIconSlot(activeGive, R.drawable.ic_give_heart, Color.Transparent, activeTint, false, big = true) { onSelectTab(NavTab.GIVE) }
                     ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
                 }
             }
@@ -776,6 +779,7 @@ fun FellowshipBottomNav(
                 NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.LIBRARY) }
                 if (showUpload) NavIconSlot(false, L.drawable.lucide_ic_plus, Color.Transparent, activeTint, false, big = true) { onOpenUpload() }
                 NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.BIBLE) }
+                    if (!showUpload) NavIconSlot(activeGive, R.drawable.ic_give_heart, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.GIVE) }
                 ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
             }
         }
@@ -797,6 +801,7 @@ fun FellowshipBottomNav(
                 NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.LIBRARY) }
                 if (showUpload) NavIconSlot(false, L.drawable.lucide_ic_plus, Color.Transparent, activeTint, false, big = true) { onOpenUpload() }
                 NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.BIBLE) }
+                    if (!showUpload) NavIconSlot(activeGive, R.drawable.ic_give_heart, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.GIVE) }
                 ColoredStripesButton(isOpen = isSettingsOpen, onClick = onToggleSettings)
             }
         }
@@ -827,6 +832,7 @@ fun FellowshipBottomNav(
                     NavIconSlot(activeLib, L.drawable.lucide_ic_library, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.LIBRARY) }
                     if (showUpload) NavIconSlot(false, L.drawable.lucide_ic_plus, Color.Transparent, activeTint, false, big = true) { onOpenUpload() }
                     NavIconSlot(activeBible, R.drawable.ic_bible_flat, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.BIBLE) }
+                    if (!showUpload) NavIconSlot(activeGive, R.drawable.ic_give_heart, activeFill, activeTint, applyGrain, big = true) { onSelectTab(NavTab.GIVE) }
                 }
                 Box(
                     modifier = Modifier

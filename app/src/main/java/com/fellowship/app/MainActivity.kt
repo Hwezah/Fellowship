@@ -77,6 +77,7 @@ import com.fellowship.app.ui.components.FellowshipBottomNav
 import com.fellowship.app.ui.components.NavTab
 import com.fellowship.app.ui.components.UpdateBanner
 import com.fellowship.app.ui.screens.BibleScreen
+import com.fellowship.app.ui.screens.GiveScreen
 import com.fellowship.app.ui.screens.HomeScreen
 import com.fellowship.app.ui.screens.LibraryScreen
 import com.fellowship.app.ui.screens.SearchScreen
@@ -555,7 +556,10 @@ private fun FellowshipApp(
                         settings = settings,
                         youtubeAccount = youtubeAccount,
                         isAdmin = isAdmin,
-                        onSetAdmin = { active -> selectedRole = if (active) "ADMIN" else "GUEST" },
+                        onSetAdmin = { active ->
+                            selectedRole = if (active) "ADMIN" else "GUEST"
+                            if (active && selectedTab == NavTab.GIVE) selectedTab = NavTab.HOME
+                        },
                         onYouTubeSynced = { pulled -> youtubeMessages = pulled },
                         onCloudSynced = { pulled -> cloudMessages = pulled },
                         onUpdateSettings = onUpdateSettings,
@@ -613,6 +617,7 @@ private fun FellowshipApp(
                             onDownloadOrShare = { actionMessage = it }
                         )
 
+                        NavTab.GIVE -> GiveScreen()
                         NavTab.BIBLE -> BibleScreen(
                             defaultLang = settings.bibleLang
                         )
